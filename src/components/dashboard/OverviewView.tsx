@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { formatYer } from '../../../shared/money.ts';
+import { OpenOfferWallsPreview } from '../home/OpenOfferWallsPreview.tsx';
 
 interface OverviewViewProps {
   onNavigateTab: (tab: string) => void;
@@ -121,6 +122,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigateTab }) => 
         </div>
       </div>
 
+
+      {user && user.role !== 'advertiser' && <OpenOfferWallsPreview />}
 
       {/* 2-Column Split: Recommended Tasks & Recent Submissions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

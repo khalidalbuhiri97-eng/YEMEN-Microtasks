@@ -7,8 +7,10 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { api } from '../../api/client.ts';
+import { useAuth } from '../../context/AuthContext.tsx';
 import { ClixWallIcon } from '../common/ClixWallIcon.tsx';
 import { ClixWallHomeCard } from '../home/ClixWallHomeCard.tsx';
+import { OpenOfferWallsPreview } from '../home/OpenOfferWallsPreview.tsx';
 import { getCacheItem, saveCacheItem } from '../../services/offlineCache.ts';
 
 interface HeroProps {
@@ -22,6 +24,7 @@ export const Hero: React.FC<HeroProps> = ({
   onExploreTasks,
   onGoToOfferWall,
 }) => {
+  const { user } = useAuth();
   const [stats, setStats] = useState<{
     totalCompletedTasks: number;
     totalWithdrawnYer: number;
@@ -84,14 +87,18 @@ export const Hero: React.FC<HeroProps> = ({
             </h1>
           </div>
 
-          {/* Swipeable offer and ad cards */}
+          {/* Logged-in users see the actual offer walls; visitors keep the existing entry card. */}
           <div className="lg:col-span-6">
-            <div className="w-full max-w-lg mx-auto">
-              <ClixWallHomeCard
-                onOpenOfferWall={(provider) => (onGoToOfferWall ? onGoToOfferWall(provider) : onStartEarning())}
-                className="w-full min-h-[300px]"
-              />
-            </div>
+            {user && user.role !== 'advertiser' ? (
+              <OpenOfferWallsPreview />
+            ) : (
+              <div className="w-full max-w-lg mx-auto">
+                <ClixWallHomeCard
+                  onOpenOfferWall={(provider) => (onGoToOfferWall ? onGoToOfferWall(provider) : onStartEarning())}
+                  className="w-full min-h-[300px]"
+                />
+              </div>
+            )}
           </div>
         </div>
 
