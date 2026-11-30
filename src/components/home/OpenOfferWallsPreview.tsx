@@ -66,7 +66,6 @@ export const OpenOfferWallsPreview: React.FC = () => {
     provider: 'clixwall' | 'offerwall-gg'
   ) => {
     const isClixWall = provider === 'clixwall';
-    const accent = isClixWall ? 'emerald' : 'cyan';
     return (
       <section className={`overflow-hidden rounded-2xl border bg-white shadow-sm dark:bg-slate-900 ${isClixWall ? 'border-emerald-200 dark:border-emerald-900/60' : 'border-cyan-200 dark:border-cyan-900/60'}`} dir="rtl">
         <header className={`flex flex-wrap items-center justify-between gap-3 border-b p-4 ${isClixWall ? 'border-emerald-100 bg-emerald-50/70 dark:border-emerald-900/50 dark:bg-emerald-950/30' : 'border-cyan-100 bg-cyan-50/70 dark:border-cyan-900/50 dark:bg-cyan-950/30'}`}>
