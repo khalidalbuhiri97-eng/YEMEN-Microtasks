@@ -94,12 +94,12 @@ export const OpenOfferWallsPreview: React.FC = () => {
         </header>
 
         {state.loading ? (
-          <div className="flex min-h-[360px] flex-col items-center justify-center gap-3 text-sm text-slate-500">
+          <div className="flex min-h-[220px] flex-col items-center justify-center gap-3 text-sm text-slate-500">
             <span className={`h-8 w-8 animate-spin rounded-full border-4 border-t-transparent ${isClixWall ? 'border-emerald-600' : 'border-cyan-600'}`} />
             جارٍ تحميل {name}...
           </div>
         ) : state.error ? (
-          <div className="flex min-h-[220px] flex-col items-center justify-center gap-3 p-6 text-center">
+          <div className="flex min-h-[160px] flex-col items-center justify-center gap-3 p-6 text-center">
             <p className="text-sm text-slate-600 dark:text-slate-300">{state.error}</p>
             <button type="button" onClick={() => void loadWalls()} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white dark:bg-slate-700">
               <RefreshCw className="h-4 w-4" /> إعادة المحاولة
@@ -110,12 +110,12 @@ export const OpenOfferWallsPreview: React.FC = () => {
             src={state.url}
             title={`${name} — عروض ومكافآت`}
             width="100%"
-            height={isClixWall ? 680 : 760}
+            height={isClixWall ? 420 : 460}
             frameBorder="0"
             allow="clipboard-write"
             referrerPolicy="strict-origin-when-cross-origin"
             loading={isClixWall ? 'eager' : 'lazy'}
-            className={`block w-full border-0 bg-white dark:bg-slate-950 ${isClixWall ? 'h-[680px]' : 'h-[760px]'}`}
+            className={`block w-full border-0 bg-white dark:bg-slate-950 ${isClixWall ? 'h-[420px]' : 'h-[460px]'}`}
           />
         )}
       </section>
