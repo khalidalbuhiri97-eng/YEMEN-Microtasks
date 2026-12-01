@@ -2,15 +2,15 @@ import { supabase } from '../api/supabase.ts';
 import { syncSupabaseSession } from '../api/client.ts';
 
 export type YtMetrics = {
-  price_usd_per_yt: number;
-  price_yer_per_yt: number;
+  price_usd_per_yt: number | null;
+  price_yer_per_yt: number | null;
   ad_pool_usd: number;
   admin_revenue_usd: number;
   total_mined_units: number;
   total_mined_yt: number;
   daily_mining_reward_units: number;
   daily_mining_reward_yt: number;
-  daily_mining_reward_usd: number;
+  daily_mining_reward_usd: number | null;
   max_supply_units: number;
   max_supply_yt: number;
   mining_remaining_units: number;
@@ -136,7 +136,6 @@ export function createYtCoinService(client: typeof supabase, syncAuth?: () => Pr
         walletRes,
         adsRes,
         allocationsRes,
-        historyRes,
         claimsRes,
         clickClaimsRes,
         checkinRes,
@@ -165,11 +164,6 @@ export function createYtCoinService(client: typeof supabase, syncAuth?: () => Pr
             .from('yt_token_allocations')
             .select('allocation_key,allocation_code,name_ar,percentage,allocated_units')
             .order('percentage', { ascending: false }),
-      client
-        .from('yt_price_history')
-        .select('id,price_usd_per_yt,ad_pool_usd,total_mined_units,event_type,created_at')
-        .order('created_at', { ascending: false })
-        .limit(24),
       client
         .from('yt_user_ad_claims')
         .select('ad_id,claimed_date,reward_units,referral_bonus_units')
@@ -236,7 +230,6 @@ export function createYtCoinService(client: typeof supabase, syncAuth?: () => Pr
       walletRes.error ||
       adsRes.error ||
       allocationsRes.error ||
-      historyRes.error ||
       claimsRes.error ||
       clickClaimsRes.error ||
       checkinRes.error ||
@@ -259,7 +252,6 @@ export function createYtCoinService(client: typeof supabase, syncAuth?: () => Pr
       wallet: walletRes.data as YtWallet,
       ads: (adsRes.data || []) as YtAd[],
       allocations: allocationsRes.data || [],
-      history: (historyRes.data || []).reverse(),
       claims: claimsRes.data || [],
       dailyClickClaims: clickClaimsRes.data || [],
       dailyCheckinClaimed: (checkinRes.data || []).length > 0,
@@ -297,21 +289,10 @@ export function createYtCoinService(client: typeof supabase, syncAuth?: () => Pr
     }
 
     if (scope === 'revenue') {
-      const [metricsRes, historyRes] = await Promise.all([
-        client.rpc('yt_get_live_metrics'),
-        client
-          .from('yt_price_history')
-          .select('id,price_usd_per_yt,ad_pool_usd,total_mined_units,event_type,created_at')
-          .order('created_at', { ascending: false })
-          .limit(24)
-      ]);
-      const err = metricsRes.error || historyRes.error;
-      if (err) throw err;
+      const metricsRes = await client.rpc('yt_get_live_metrics');
+      if (metricsRes.error) throw metricsRes.error;
       const metrics = (Array.isArray(metricsRes.data) ? metricsRes.data[0] : metricsRes.data) as YtMetrics;
-      return {
-        metrics,
-        history: (historyRes.data || []).reverse()
-      };
+      return { metrics };
     }
 
     if (scope === 'mining') {
