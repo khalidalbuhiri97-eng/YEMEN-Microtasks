@@ -52,6 +52,23 @@ $$;
 -- 2) Temporarily remove the immutable-definition guard only inside this migration.
 DROP TRIGGER IF EXISTS yt_token_allocations_immutable ON public.yt_token_allocations;
 
+-- allocation_key is a stored generated column. Extend its canonical mapping to include
+-- separate developer and operations pools while preserving all existing allocation codes.
+ALTER TABLE public.yt_token_allocations DROP COLUMN allocation_key;
+ALTER TABLE public.yt_token_allocations
+ADD COLUMN allocation_key text GENERATED ALWAYS AS (
+  CASE allocation_code
+    WHEN 'mining_ads' THEN 'mining'
+    WHEN 'liquidity_trading' THEN 'liquidity'
+    WHEN 'marketing_referrals' THEN 'marketing'
+    WHEN 'founder_team' THEN 'team'
+    WHEN 'emergency_development' THEN 'reserve'
+    WHEN 'developer_wallet' THEN 'developer'
+    WHEN 'operations_treasury' THEN 'operations'
+    ELSE NULL
+  END
+) STORED;
+
 -- 3) Rebase existing canonical allocations without changing any distributed rewards.
 UPDATE public.yt_token_allocations
 SET
@@ -91,7 +108,6 @@ WHERE allocation_key IN ('liquidity','mining','marketing','reserve');
 -- 4) Add the developer wallet and operations allocations as separate locked reserves.
 INSERT INTO public.yt_token_allocations (
   allocation_code,
-  allocation_key,
   name_ar,
   percentage,
   allocated_units,
@@ -101,10 +117,9 @@ INSERT INTO public.yt_token_allocations (
   updated_at
 )
 VALUES
-  ('developer_wallet','developer','محفظة المطور',5,100000000000,0,100000000000,true,now()),
-  ('operations_treasury','operations','الإدارة والتشغيل',5,100000000000,0,100000000000,true,now())
+  ('developer_wallet','محفظة المطور',5,100000000000,0,100000000000,true,now()),
+  ('operations_treasury','الإدارة والتشغيل',5,100000000000,0,100000000000,true,now())
 ON CONFLICT (allocation_code) DO UPDATE SET
-  allocation_key = EXCLUDED.allocation_key,
   name_ar = EXCLUDED.name_ar,
   percentage = EXCLUDED.percentage,
   allocated_units = EXCLUDED.allocated_units,
