@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AdsterraAd } from '../components/ads/AdsterraAd.tsx';
+import { PlatformLargeAd, PlatformSmallAd } from '../components/ads/PlatformAdPlacements.tsx';
 import {
   ArrowDownToLine,
   BarChart3,
@@ -128,7 +128,6 @@ export const YtEcosystemApp: React.FC<Props> = ({
   const [addressCopied, setAddressCopied] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [pendingAdAction, setPendingAdAction] = useState<{ ad: YtAd; purpose: 'reward' | 'liquidation' } | null>(null);
-  const bannerAdRef = useRef<HTMLDivElement | null>(null);
   const notify = useCallback((text: string, type: 'info' | 'success' | 'error' = 'info') => {
     setNotice({ text, type });
   }, []);
@@ -634,19 +633,18 @@ export const YtEcosystemApp: React.FC<Props> = ({
     return ads.filter((a) => a.ad_type === adTypeFilter);
   }, [ads, adTypeFilter]);
 
-  // تحميل البنر داخل قائمة الإعلانات بعد ظهور مهمتين على الأقل
-  useEffect(() => {
-    if (tab !== 'mine' || filteredAds.length < 2 || !bannerAdRef.current) return;
-    const container = bannerAdRef.current;
-    container.innerHTML = '';
-    (window as any).atOptions = { key: '6e18ad3e7bb40480e41d4d20431b5bb4', format: 'iframe', height: 250, width: 300, params: {} };
-    const script = document.createElement('script');
-    script.src = 'https://bauval.org/22/6e18ad3e7bb40480e41d4d20431b5bb4';
-    script.async = true;
-    script.setAttribute('data-cfasync', 'false');
-    container.appendChild(script);
-    return () => { container.innerHTML = ''; };
-  }, [tab, filteredAds.length >= 2]);
+  // Place a compact banner after each pair of smart links, never a large banner between them.
+  const smartLinkAdAfterIds = useMemo(() => {
+    const ids = new Set<string>();
+    let smartLinkCount = 0;
+    filteredAds.forEach((ad) => {
+      if (ad.ad_type !== 'smart_link') return;
+      smartLinkCount += 1;
+      if (smartLinkCount % 2 === 0) ids.add(ad.id);
+    });
+    return ids;
+  }, [filteredAds]);
+
 
   if (compact) {
     return (
@@ -893,6 +891,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
           {/* -------------------- TAB 1: التعدين السحابي والمهام الإعلانية -------------------- */}
           {tab === 'mine' && (
             <section className="space-y-4">
+              <PlatformSmallAd placementId="taska-main-small" />
               {/* بطاقة مفاعل التعدين الدائري */}
               <div className="tsk-card relative overflow-hidden rounded-3xl p-5 text-center">
                 <div className="mb-2 flex items-center justify-between">
@@ -1152,10 +1151,8 @@ export const YtEcosystemApp: React.FC<Props> = ({
                             )}
                           </button>
                         </div>
-                        {index === 1 && (
-                          <div className="my-4 flex w-full justify-center overflow-hidden rounded-2xl border border-slate-800/80 bg-[#0A101C] p-2">
-                            <div ref={bannerAdRef} className="flex min-h-[250px] w-[300px] max-w-full items-center justify-center overflow-hidden" aria-label="إعلان بانر" />
-                          </div>
+                        {smartLinkAdAfterIds.has(ad.id) && (
+                          <PlatformSmallAd placementId={`taska-smartlink-after-${ad.id}`} className="my-3" />
                         )}
                         </React.Fragment>
                       );
@@ -1167,12 +1164,14 @@ export const YtEcosystemApp: React.FC<Props> = ({
                   )}
                 </div>
               </div>
+              <PlatformLargeAd placementId="taska-mining-tasks-end-large" className="mt-4" />
             </section>
           )}
 
           {/* -------------------- TAB 2: المحفظة والتحويلات -------------------- */}
           {tab === 'wallet' && (
             <section className="space-y-4">
+              <PlatformSmallAd placementId="taska-wallet-small" />
               {/* بطاقة المحفظة الذهبية الفاخرة VIP Wallet Card */}
               <div className="tsk-vip-card relative overflow-hidden rounded-3xl p-5">
                 <div className="mb-3 flex items-center justify-between">
@@ -1338,10 +1337,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
           {/* -------------------- TAB 3: السوق والبيانات الاقتصادية -------------------- */}
           {tab === 'market' && (
             <section className="space-y-4">
-              <div className="mx-auto w-full max-w-3xl space-y-2" aria-label="إعلانات market">
-                <AdsterraAd placementId="ytcoin-market-300x250" adKey="6e18ad3e7bb40480e41d4d20431b5bb4" scriptSrc="https://bauval.org/22/6e18ad3e7bb40480e41d4d20431b5bb4" width={300} height={250} />
-                <AdsterraAd placementId="ytcoin-market-468x60" adKey="5cf71e97e1b47a9c6b2d89e879cc8c00" scriptSrc="https://bauval.org/22/5cf71e97e1b47a9c6b2d89e879cc8c00" width={468} height={60} />
-              </div>
+              <PlatformSmallAd placementId="taska-market-small" />
 
               <div className="tsk-vip-card rounded-3xl p-5">
                 <h2 className="text-base font-black text-amber-300">اقتصاد وتوزيع Taska Coin</h2>
@@ -1445,10 +1441,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
           {/* -------------------- TAB 4: الإحالات -------------------- */}
           {tab === 'referrals' && (
             <section className="space-y-4">
-              <div className="mx-auto w-full max-w-3xl space-y-2" aria-label="إعلانات referrals">
-                <AdsterraAd placementId="ytcoin-referrals-300x250" adKey="6e18ad3e7bb40480e41d4d20431b5bb4" scriptSrc="https://bauval.org/22/6e18ad3e7bb40480e41d4d20431b5bb4" width={300} height={250} />
-                <AdsterraAd placementId="ytcoin-referrals-468x60" adKey="5cf71e97e1b47a9c6b2d89e879cc8c00" scriptSrc="https://bauval.org/22/5cf71e97e1b47a9c6b2d89e879cc8c00" width={468} height={60} />
-              </div>
+              <PlatformSmallAd placementId="taska-referrals-small" />
 
               <div className="tsk-vip-card rounded-3xl p-5">
                 <h2 className="text-base font-black text-amber-300">🤝 برنامج سفراء Taska Coin</h2>
@@ -1504,10 +1497,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
           {/* -------------------- TAB 5: الإعدادات والأمان -------------------- */}
           {tab === 'settings' && (
             <section className="space-y-4">
-              <div className="mx-auto w-full max-w-3xl space-y-2" aria-label="إعلانات security">
-                <AdsterraAd placementId="ytcoin-security-300x250" adKey="6e18ad3e7bb40480e41d4d20431b5bb4" scriptSrc="https://bauval.org/22/6e18ad3e7bb40480e41d4d20431b5bb4" width={300} height={250} />
-                <AdsterraAd placementId="ytcoin-security-468x60" adKey="5cf71e97e1b47a9c6b2d89e879cc8c00" scriptSrc="https://bauval.org/22/5cf71e97e1b47a9c6b2d89e879cc8c00" width={468} height={60} />
-              </div>
+              <PlatformSmallAd placementId="taska-security-small" />
 
               <div className="tsk-card rounded-3xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
@@ -1565,6 +1555,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
           {/* -------------------- TAB 6: لوحة تحكم المدير الحصرية (isAdmin ONLY) -------------------- */}
           {tab === 'admin' && isAdmin && (
             <section className="space-y-4">
+              <PlatformSmallAd placementId="taska-admin-small" />
               {/* بطاقة رأس لوحة المدير */}
               <div className="tsk-vip-card rounded-3xl border border-amber-400/60 p-4">
                 <div className="mb-3 flex items-center justify-between">
