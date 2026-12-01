@@ -11,6 +11,7 @@ import { SupportView } from './SupportView.tsx';
 import { SettingsView } from './SettingsView.tsx';
 import { AdvertiserPortal } from '../advertiser/AdvertiserPortal.tsx';
 import { EmailVerificationBanner } from '../common/EmailVerificationBanner.tsx';
+import { PlatformSmallAd } from '../ads/PlatformAdPlacements.tsx';
 import { GeoLocationSelector, type GeoSingleValue } from '../common/GeoLocationSelector.tsx';
 import {
   LayoutDashboard,
@@ -263,6 +264,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         <main className="lg:col-span-9 min-h-[500px]">
           {subTab !== 'withdraw' && subTab !== 'tasks' && (
             <EmailVerificationBanner className="mb-5" />
+          )}
+          {user?.role !== 'advertiser' && (
+            <PlatformSmallAd placementId={`dashboard-${subTab}-small`} className="mb-4" />
           )}
           {subTab === 'advertiser' && (
             <AdvertiserPortal onNavigateWallet={() => setSubTab('wallet')} />
