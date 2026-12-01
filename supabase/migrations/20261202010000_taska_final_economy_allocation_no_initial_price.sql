@@ -137,9 +137,13 @@ BEFORE INSERT OR DELETE OR UPDATE ON public.yt_token_allocations
 FOR EACH ROW EXECUTE FUNCTION public.yt_lock_token_allocations();
 
 -- 5) Update the live Taska supply ceilings and remaining mining/referral balances.
--- The existing supply-cap guard hard-coded the retired 100m supply.
--- Temporarily suspend it for this controlled migration, then pin it to the new 20m cap.
+-- The existing supply-cap guard and CHECK constraints hard-coded the retired 100m supply.
+-- Temporarily suspend them for this controlled migration, then pin them to the new 20m cap.
 DROP TRIGGER IF EXISTS yt_liquidity_engine_supply_cap_immutable ON public.yt_liquidity_engine;
+ALTER TABLE public.yt_liquidity_engine
+  DROP CONSTRAINT IF EXISTS yt_liquidity_engine_max_supply_units_check,
+  DROP CONSTRAINT IF EXISTS yt_liquidity_engine_mining_remaining_units_check,
+  DROP CONSTRAINT IF EXISTS yt_liquidity_engine_referral_remaining_units_check;
 
 UPDATE public.yt_liquidity_engine e
 SET
@@ -172,6 +176,14 @@ $function$;
 CREATE TRIGGER yt_liquidity_engine_supply_cap_immutable
 BEFORE INSERT OR DELETE OR UPDATE ON public.yt_liquidity_engine
 FOR EACH ROW EXECUTE FUNCTION public.yt_lock_supply_cap();
+
+ALTER TABLE public.yt_liquidity_engine
+  ADD CONSTRAINT yt_liquidity_engine_max_supply_units_check
+    CHECK (max_supply_units = 2000000000000),
+  ADD CONSTRAINT yt_liquidity_engine_mining_remaining_units_check
+    CHECK (mining_remaining_units >= 0 AND mining_remaining_units <= 900000000000),
+  ADD CONSTRAINT yt_liquidity_engine_referral_remaining_units_check
+    CHECK (referral_remaining_units >= 0 AND referral_remaining_units <= 60000000000);
 
 UPDATE public.yt_system_settings
 SET max_supply_units = 2000000000000,
