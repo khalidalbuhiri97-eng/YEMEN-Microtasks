@@ -1103,7 +1103,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
                 {/* بطاقات الإعلانات */}
                 <div className="space-y-2.5">
                   {filteredAds.length ? (
-                    filteredAds.map((ad, index) => {
+                    filteredAds.map((ad) => {
                       const isClaimed = dailyClaimed.has(ad.id);
                       const isStarting = startingAdId === ad.id;
                       const typeBadge =
