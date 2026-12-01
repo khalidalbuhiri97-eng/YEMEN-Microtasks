@@ -65,7 +65,7 @@ import {
   YT_TOKENOMICS_ALLOCATIONS,
 } from '../../../shared/ytCoin.ts';
 
-const YT_COIN_LOGO_SRC = '/assets/yt-coin-logo.jpg';
+const YT_COIN_LOGO_SRC = '/images/taska-coin.png';
 
 type CoinSize = 'xs' | 'sm' | 'md' | 'lg';
 type TabId = 'home' | 'tasks' | 'wallet' | 'dashboard' | 'admin';
@@ -86,7 +86,7 @@ const YtCoinLogo: React.FC<{ size?: CoinSize; className?: string }> = ({
   >
     <img
       src={YT_COIN_LOGO_SRC}
-      alt="YT Coin"
+      alt="Taska Coin"
       loading="eager"
       decoding="async"
       className="w-full h-full object-cover rounded-full select-none"
@@ -661,9 +661,9 @@ function formatCountdown(secondsTotal: number): string {
 }
 
 const PAGE_TITLES: Record<TabId, string> = {
-  home: 'منجم عملة YT Coin الرقمية',
+  home: 'منجم عملة Taska Coin الرقمية',
   tasks: 'مركز الإعلانات ومهمات التعدين',
-  wallet: 'محفظة YT Coin الرقمية',
+  wallet: 'محفظة Taska Coin الرقمية',
   dashboard: 'لوحة الإحصائيات ونمو المعروض',
   admin: 'لوحة الإدارة وضبط إعدادات المنجم',
 };
@@ -740,7 +740,7 @@ export const YtCoinMiningCard: React.FC<{
   const [showResetModal, setShowResetModal] = useState<boolean>(false);
   const [copiedAddress, setCopiedAddress] = useState<boolean>(false);
 
-  // P2P YT Coin Transfer Modal State
+  // P2P Taska Coin Transfer Modal State
   const [showTransferModal, setShowTransferModal] = useState<boolean>(false);
   const [transferRecipientAddress, setTransferRecipientAddress] = useState<string>('');
   const [transferAmountYt, setTransferAmountYt] = useState<string>('');
@@ -776,7 +776,7 @@ export const YtCoinMiningCard: React.FC<{
     },
     {
       id: 4,
-      title: 'مشاركة عنوان محفظة YT Coin',
+      title: 'مشاركة عنوان محفظة Taska Coin',
       desc: 'انسخ عنوان محفظتك المستقلة لاستلام التحويلات عبر شبكة YT Mainnet',
       reward: 0.5,
       status: 'ready',
@@ -798,7 +798,7 @@ export const YtCoinMiningCard: React.FC<{
         setRawSummary(res?.summary ?? null);
         setLoadedAtTs(Date.now());
       } catch (err: any) {
-        setError(err?.message || 'تعذر تحميل بيانات تعدين YT Coin.');
+        setError(err?.message || 'تعذر تحميل بيانات تعدين Taska Coin.');
       } finally {
         if (!silent) setLoading(false);
       }
@@ -894,7 +894,7 @@ export const YtCoinMiningCard: React.FC<{
         }
       }
     } catch (err: any) {
-      showToast(err?.message || 'تعذر تحميل لوحة إدارة YT Coin', 'error');
+      showToast(err?.message || 'تعذر تحميل لوحة إدارة Taska Coin', 'error');
     } finally {
       setAdminLoading(false);
     }
@@ -962,11 +962,11 @@ export const YtCoinMiningCard: React.FC<{
       try {
         const res = await api.lookupYtCoinWallet(clean);
         if (res?.wallet?.found) {
-          setTransferRecipientName(res.wallet.ownerName || 'مستخدم YT Coin');
+          setTransferRecipientName(res.wallet.ownerName || 'مستخدم Taska Coin');
           setTransferLookupError(null);
         } else {
           setTransferRecipientName(null);
-          setTransferLookupError('عنوان محفظة YT Coin غير مسجل.');
+          setTransferLookupError('عنوان محفظة Taska Coin غير مسجل.');
         }
       } catch (err: any) {
         setTransferRecipientName(null);
@@ -1007,7 +1007,7 @@ export const YtCoinMiningCard: React.FC<{
     if (isAdmin && activeTab === 'admin') {
       await loadAdminData();
     }
-    showToast('تمت مزامنة الرصيد ومحفظة YT Coin بنجاح', 'info');
+    showToast('تمت مزامنة الرصيد ومحفظة Taska Coin بنجاح', 'info');
   };
 
   const spawnClaimParticle = (e?: React.MouseEvent<HTMLButtonElement>, text?: string) => {
@@ -1133,7 +1133,7 @@ export const YtCoinMiningCard: React.FC<{
         showToast(resultMessage || 'تم استلام مكافأة اليوم مسبقاً.', 'info');
       } else if (claimedAmount !== null) {
         showToast(
-          resultMessage || `تم إيداع +${formatYt(claimedAmount)} YT Coin في محفظتك بنجاح!`,
+          resultMessage || `تم إيداع +${formatYt(claimedAmount)} Taska Coin في محفظتك بنجاح!`,
           'success'
         );
       } else {
@@ -1166,11 +1166,11 @@ export const YtCoinMiningCard: React.FC<{
     }
     const amt = unitsToYt(amountUnits);
     if (amt > effectiveBalance) {
-      showToast('رصيد YT Coin المتاح غير كافٍ.', 'error');
+      showToast('رصيد Taska Coin المتاح غير كافٍ.', 'error');
       return;
     }
     if (!transferRecipientName) {
-      showToast('يرجى التحقق من عنوان محفظة YT Coin المستلمة.', 'error');
+      showToast('يرجى التحقق من عنوان محفظة Taska Coin المستلمة.', 'error');
       return;
     }
 
@@ -1194,7 +1194,7 @@ export const YtCoinMiningCard: React.FC<{
         await loadSummary(true);
       }
     } catch (err: any) {
-      showToast(err?.message || 'فشل تنفيذ تحويل YT Coin.', 'error');
+      showToast(err?.message || 'فشل تنفيذ تحويل Taska Coin.', 'error');
     } finally {
       setSubmittingTransfer(false);
     }
@@ -1306,7 +1306,7 @@ export const YtCoinMiningCard: React.FC<{
         dailyCapMaxYt: unitsToYt(dailyCapMaxUnits),
         exchangeRateYerPerYt: exchangeRate,
       });
-      showToast('تم حفظ وتخزين إعدادات YT Coin في الخادم بنجاح.', 'success');
+      showToast('تم حفظ وتخزين إعدادات Taska Coin في الخادم بنجاح.', 'success');
       await Promise.all([loadAdminData(), loadSummary(true)]);
     } catch (err: any) {
       showToast(err?.message || 'تعذر حفظ إعدادات التعدين في قاعدة البيانات.', 'error');
@@ -1375,11 +1375,11 @@ export const YtCoinMiningCard: React.FC<{
   // Compact Banner Mode (used on Home page)
   if (compact) {
     return (
-      <section aria-label="YT Coin" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-1">
+      <section aria-label="Taska Coin" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-1">
         <button
           type="button"
           onClick={onOpen}
-          aria-label="فتح صفحة تعدين عملة YT Coin اليومية"
+          aria-label="فتح صفحة تعدين عملة Taska Coin اليومية"
           className="group relative w-full overflow-hidden rounded-2xl border border-amber-400/45 dark:border-amber-500/35 bg-gradient-to-l from-slate-950 via-emerald-950 to-slate-900 text-white px-4 py-3.5 sm:px-6 sm:py-4 shadow-lg shadow-emerald-950/15 hover:border-amber-300/80 transition-all active:scale-[0.99] cursor-pointer text-right"
         >
           <span
@@ -1399,7 +1399,7 @@ export const YtCoinMiningCard: React.FC<{
               />
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm sm:text-base font-black tracking-tight text-white">عملة YT Coin</span>
+                  <span className="text-sm sm:text-base font-black tracking-tight text-white">عملة Taska Coin</span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 border border-amber-300/35 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-amber-300">
                     <Sparkles className="w-3 h-3 shrink-0" />
                     تعدين يومي مجاني
@@ -1493,11 +1493,11 @@ export const YtCoinMiningCard: React.FC<{
           <div className="flex items-center gap-3 pb-6 border-b border-amber-500/15">
             <img
               src={YT_COIN_LOGO_SRC}
-              alt="YT Coin"
+              alt="Taska Coin"
               className="w-11 h-11 rounded-full object-cover ring-2 ring-amber-400/80 shadow-lg shrink-0 select-none bg-[#080E1B]"
             />
             <div>
-              <span className="font-extrabold text-lg text-white tracking-wide block">YT Coin</span>
+              <span className="font-extrabold text-lg text-white tracking-wide block">Taska Coin</span>
               <p className="text-xs text-gray-400">منصة التعدين الرقمي المستقلة</p>
             </div>
           </div>
@@ -1684,11 +1684,11 @@ export const YtCoinMiningCard: React.FC<{
           <div className="flex items-center gap-2.5 md:hidden min-w-0">
             <img
               src={YT_COIN_LOGO_SRC}
-              alt="YT Coin"
+              alt="Taska Coin"
               className="w-9 h-9 rounded-full object-cover ring-2 ring-amber-400/80 shadow-md shrink-0 select-none bg-[#080E1B]"
             />
             <div className="min-w-0">
-              <h1 className="font-extrabold text-sm text-white truncate">YT Coin</h1>
+              <h1 className="font-extrabold text-sm text-white truncate">Taska Coin</h1>
               <span className="text-[10px] text-gray-400 block truncate">منصة التعدين السحابي</span>
             </div>
           </div>
@@ -1824,7 +1824,7 @@ export const YtCoinMiningCard: React.FC<{
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-amber-400 tracking-tight">
-                            منجم عملة YT Coin الرقمية
+                            منجم عملة Taska Coin الرقمية
                           </h2>
                           <div className="mt-2.5 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/35 text-amber-300 text-xs sm:text-sm font-bold">
                             <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
@@ -1835,7 +1835,7 @@ export const YtCoinMiningCard: React.FC<{
                         <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full p-0.5 border-2 border-amber-400/70 bg-[#080E1B] shrink-0 overflow-hidden shadow-[0_0_30px_rgba(245,185,33,0.3)]">
                           <img
                             src={YT_COIN_LOGO_SRC}
-                            alt="YT Coin"
+                            alt="Taska Coin"
                             className="w-full h-full rounded-full object-cover select-none"
                           />
                         </div>
@@ -1846,7 +1846,7 @@ export const YtCoinMiningCard: React.FC<{
                         <span className="text-amber-400 font-bold">{formatYt(effectiveClaimReward)} YT (نصف عملة)</span>،
                         واجمع أجزاء العملة بقيمة{' '}
                         <span className="text-emerald-400 font-bold">+{formatYt(effectiveTapReward)} YT</span>{' '}
-                        مع كل نقرة على عملة YT Coin لتضاف إلى رصيدك فوراً.
+                        مع كل نقرة على عملة Taska Coin لتضاف إلى رصيدك فوراً.
                       </p>
                     </div>
 
@@ -1906,7 +1906,7 @@ export const YtCoinMiningCard: React.FC<{
                       >
                         <img
                           src={YT_COIN_LOGO_SRC}
-                          alt="YT Coin"
+                          alt="Taska Coin"
                           className="w-full h-full rounded-full object-cover select-none group-hover:scale-105 transition-transform duration-200"
                         />
                       </button>
@@ -1924,7 +1924,7 @@ export const YtCoinMiningCard: React.FC<{
                         <span className="text-3xl sm:text-4xl md:text-5xl font-black text-amber-400 tracking-tight font-mono">
                           +{formatYt(effectiveClaimReward)}
                         </span>
-                        <span className="text-base sm:text-lg font-extrabold text-amber-300">YT Coin</span>
+                        <span className="text-base sm:text-lg font-extrabold text-amber-300">Taska Coin</span>
                       </div>
                     </div>
 
@@ -2232,7 +2232,7 @@ export const YtCoinMiningCard: React.FC<{
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-sm sm:text-base font-black text-white tracking-wide">
-                          محفظة YT Coin
+                          محفظة Taska Coin
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                           YT Mainnet
@@ -2381,14 +2381,14 @@ export const YtCoinMiningCard: React.FC<{
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
                         <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                        <span>دفتر YT Coin مستقل بأعداد صحيحة (BIGINT)</span>
+                        <span>دفتر Taska Coin مستقل بأعداد صحيحة (BIGINT)</span>
                       </h3>
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
                         1 YT = 1,000 جزء (0.001 YT)
                       </span>
                     </div>
                     <p className="text-xs text-gray-400">
-                      تعمل محفظة YT Coin بنظام مستقل تماماً بأعداد صحيحة دون أي مساس بمحافظ الريال اليمني أو الدفاتر المالية القديمة.
+                      تعمل محفظة Taska Coin بنظام مستقل تماماً بأعداد صحيحة دون أي مساس بمحافظ الريال اليمني أو الدفاتر المالية القديمة.
                     </p>
                   </div>
                   <div className="text-left bg-[#0A0E17] border border-white/10 rounded-xl px-3.5 py-2 shrink-0">
@@ -2416,7 +2416,7 @@ export const YtCoinMiningCard: React.FC<{
                       <YtCoinLogo size="md" className="ring-amber-400" />
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-black text-sm sm:text-base text-white">YT Coin</span>
+                          <span className="font-black text-sm sm:text-base text-white">Taska Coin</span>
                           <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 font-bold border border-amber-500/25">
                             YT Mainnet
                           </span>
@@ -2530,7 +2530,7 @@ export const YtCoinMiningCard: React.FC<{
                     <div className="text-xl font-black text-white font-mono">
                       {YT_MAX_SUPPLY_YT.toLocaleString('en-US')}
                     </div>
-                    <div className="text-[11px] text-amber-400 mt-1">سقف ثابت: 100 مليون YT Coin</div>
+                    <div className="text-[11px] text-amber-400 mt-1">سقف ثابت: 100 مليون Taska Coin</div>
                   </div>
 
                   <div className="rounded-2xl bg-[#131822] border border-white/5 p-4">
@@ -2671,7 +2671,7 @@ export const YtCoinMiningCard: React.FC<{
                       : YT_TOKENOMICS_ALLOCATIONS
                     ).map((alloc: any) => {
                       const barColor =
-                        alloc.key === 'YT-USER-REWARDS'
+                        alloc.key === 'TSK-MINING'
                           ? 'bg-amber-400'
                           : alloc.key === 'YT-TEAM-VESTING'
                             ? 'bg-rose-400'
@@ -2679,7 +2679,7 @@ export const YtCoinMiningCard: React.FC<{
                               ? 'bg-sky-400'
                               : 'bg-emerald-400';
                       const textColor =
-                        alloc.key === 'YT-USER-REWARDS'
+                        alloc.key === 'TSK-MINING'
                           ? 'text-amber-400'
                           : alloc.key === 'YT-TEAM-VESTING'
                             ? 'text-rose-400'
@@ -3017,7 +3017,7 @@ export const YtCoinMiningCard: React.FC<{
                 </form>
                 )}
 
-                {/* Editable Treasury Allocations in YT Coin Admin Tab */}
+                {/* Editable Treasury Allocations in Taska Coin Admin Tab */}
                 {Array.isArray(adminSummary?.treasuries) && adminSummary.treasuries.length > 0 && (
                   <div className="rounded-3xl bg-[#131822] border border-white/10 p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3266,14 +3266,14 @@ export const YtCoinMiningCard: React.FC<{
         </nav>
       </div>
 
-      {/* P2P YT Coin Transfer Modal (yt1... -> yt1...) */}
+      {/* P2P Taska Coin Transfer Modal (yt1... -> yt1...) */}
       {showTransferModal && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-[#121826] border border-amber-500/35 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-black text-white flex items-center gap-2">
                 <Send className="w-5 h-5 text-amber-400" />
-                <span>تحويل YT Coin إلى محفظة أخرى</span>
+                <span>تحويل Taska Coin إلى محفظة أخرى</span>
               </h3>
               <button
                 type="button"
@@ -3365,7 +3365,7 @@ export const YtCoinMiningCard: React.FC<{
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-[#121826] border border-amber-500/35 rounded-3xl w-full max-w-sm p-6 text-center space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-black text-white">استلام YT Coin</h3>
+              <h3 className="text-lg font-black text-white">استلام Taska Coin</h3>
               <button
                 type="button"
                 onClick={() => setShowReceiveModal(false)}
@@ -3394,7 +3394,7 @@ export const YtCoinMiningCard: React.FC<{
               </svg>
             </div>
             <p className="text-xs text-gray-400">
-              عنوان محفظة <strong>YT Coin</strong> على شبكة <strong>YT Mainnet</strong>:
+              عنوان محفظة <strong>Taska Coin</strong> على شبكة <strong>YT Mainnet</strong>:
             </p>
             <div
               className="bg-[#0A0E17] p-3 rounded-xl border border-white/10 font-mono text-xs text-amber-400 break-all"
