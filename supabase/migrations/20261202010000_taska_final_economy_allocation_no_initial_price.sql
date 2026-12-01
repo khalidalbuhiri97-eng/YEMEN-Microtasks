@@ -295,12 +295,14 @@ BEGIN
   v_pool_70 := round(p_total_usd * 0.70, 8);
   v_admin_30 := round(p_total_usd, 8) - v_pool_70;
 
+  -- Every received advertising-revenue batch is added to its cumulative fund.
+  -- The historical yt_revenue_deposits row records each individual split.
   UPDATE public.yt_liquidity_engine
   SET
-    ad_pool_usd = v_pool_70,
-    yt_ad_pool_usd = v_pool_70,
-    admin_revenue_usd = v_admin_30,
-    yt_admin_revenue_usd = v_admin_30,
+    ad_pool_usd = ad_pool_usd + v_pool_70,
+    yt_ad_pool_usd = yt_ad_pool_usd + v_pool_70,
+    admin_revenue_usd = admin_revenue_usd + v_admin_30,
+    yt_admin_revenue_usd = yt_admin_revenue_usd + v_admin_30,
     updated_at = now()
   WHERE singleton = true;
 
@@ -317,7 +319,7 @@ BEGIN
 
   RETURN jsonb_build_object(
     'success', true,
-    'replacement', true,
+    'cumulative', true,
     'price_announced', false,
     'total_usd', round(p_total_usd, 8),
     'pool_70', v_pool_70,
