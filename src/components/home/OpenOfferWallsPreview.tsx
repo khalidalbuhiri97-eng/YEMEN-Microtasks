@@ -98,7 +98,7 @@ export const OpenOfferWallsPreview: React.FC<OpenOfferWallsPreviewProps> = ({ co
         </header>
 
         {state.loading ? (
-          <div className="flex flex-col items-center justify-center gap-3 text-sm text-slate-500">
+          <div className="flex flex-col items-center justify-center gap-3 text-sm text-slate-500" style={{ minHeight: `${frameHeight}px` }}>
             <span className={`h-8 w-8 animate-spin rounded-full border-4 border-t-transparent ${isClixWall ? 'border-emerald-600' : 'border-cyan-600'}`} />
             جارٍ تحميل {name}...
           </div>
@@ -130,7 +130,7 @@ export const OpenOfferWallsPreview: React.FC<OpenOfferWallsPreviewProps> = ({ co
   if (!user || user.role === 'advertiser') return null;
 
   return (
-    <section className={`space-y-${compact ? '2' : '4'}`} aria-label="حوائط العروض المفتوحة">
+    <section className={compact ? 'space-y-2' : 'space-y-4'} aria-label="حوائط العروض المفتوحة">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className={`${compact ? 'text-sm' : 'text-lg'} font-black text-slate-900 dark:text-white`}>العروض المتاحة لك الآن</h2>
