@@ -613,7 +613,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
       }
       setAds((prev) => prev.map((item) => item.id === ad.id ? { ...item, reward_units: units } : item));
       setRewardDrafts((prev) => ({ ...prev, [ad.id]: (units / 100000).toFixed(5) }));
-      notify(`تم تحديث مكافأة "${ad.title}" إلى ${(units / 100000).toFixed(5)} TSK. يسري التعديل على الإكمالات الجديدة.`, 'success');
+      notify(`تم تحديث مكافأة "${ad.title}" إلى ${(units / 100000).toFixed(5)} TSK. وتبقى المكافآت التي سبق صرفها محفوظة كما هي.`, 'success');
       scheduleBackgroundRefresh('ads');
     } catch (e) {
       notify(msg(e), 'error');
