@@ -25,7 +25,7 @@ async function runTests() {
   try {
 
   // ---------------------------------------------------------------------------
-  // TEST 1: Non-Cumulative 70/30 Ad Revenue Distribution + Price History Reset
+  // TEST 1: Non-cumulative 70/30 ad revenue split without announcing a token price
   // ---------------------------------------------------------------------------
   {
     let engine: {
@@ -34,22 +34,13 @@ async function runTests() {
       yt_ad_pool_usd: number;
       admin_revenue_usd: number;
       yt_admin_revenue_usd: number;
-      yer_per_usd: number;
     } | null = {
       singleton: true,
-      ad_pool_usd: 10,
-      yt_ad_pool_usd: 10,
-      admin_revenue_usd: 4.285714,
-      yt_admin_revenue_usd: 4.285714,
-      yer_per_usd: 1600,
+      ad_pool_usd: 0.049,
+      yt_ad_pool_usd: 0.049,
+      admin_revenue_usd: 0.021,
+      yt_admin_revenue_usd: 0.021,
     };
-    const totalMinedUnits = 1_247_000; // 12.47 TSK (matches live state)
-    const priceHistory: Array<{
-      price_usd_per_yt: number;
-      ad_pool_usd: number;
-      total_mined_units: number;
-      event_type: string;
-    }> = [];
 
     const depositAdRevenueSqlSim = (isAdmin: boolean, totalUsd: number) => {
       if (!isAdmin) throw new Error('ADMIN_REQUIRED');
@@ -58,21 +49,17 @@ async function runTests() {
 
       const pool70 = Number((totalUsd * 0.7).toFixed(6));
       const admin30 = Number((totalUsd * 0.3).toFixed(6));
-
-      // Direct replacement (non-cumulative)
       engine.ad_pool_usd = pool70;
       engine.yt_ad_pool_usd = pool70;
       engine.admin_revenue_usd = admin30;
       engine.yt_admin_revenue_usd = admin30;
 
-      const newPriceUsd = Number((pool70 / (totalMinedUnits / 100000)).toFixed(12));
-      priceHistory.push({
-        price_usd_per_yt: newPriceUsd,
-        ad_pool_usd: pool70,
-        total_mined_units: totalMinedUnits,
-        event_type: 'admin_revenue_reset',
-      });
-      return { success: true, pool_70: pool70, admin_30: admin30, price_usd_per_yt: newPriceUsd };
+      return {
+        success: true,
+        pool_70: pool70,
+        admin_30: admin30,
+        price_announced: false,
+      };
     };
 
     assert.throws(() => depositAdRevenueSqlSim(false, 100), /ADMIN_REQUIRED/);
@@ -84,24 +71,22 @@ async function runTests() {
     assert.equal(r1.admin_30, 30.037037);
     assert.equal(engine.ad_pool_usd, 70.086419);
     assert.equal(engine.admin_revenue_usd, 30.037037);
+    assert.equal(r1.price_announced, false);
+    assert.equal('price_usd_per_yt' in r1, false);
 
-    // Second deposit MUST replace directly (NOT accumulate 70.086419 + 35 = 105.086419)
     const r2 = depositAdRevenueSqlSim(true, 50);
     assert.equal(r2.pool_70, 35);
     assert.equal(r2.admin_30, 15);
     assert.equal(engine.ad_pool_usd, 35);
     assert.equal(engine.admin_revenue_usd, 15);
-    assert.equal(priceHistory.length, 2);
-    assert.equal(priceHistory[1].event_type, 'admin_revenue_reset');
-    assert.equal(priceHistory[1].price_usd_per_yt, Number((35 / 12.47).toFixed(12)));
+    assert.equal(r2.price_announced, false);
 
     engine = null;
     assert.throws(() => depositAdRevenueSqlSim(true, 10), /LIQUIDITY_POOL_NOT_FOUND/);
 
-    console.log('[PASS] Test 1: Non-cumulative 70/30 revenue replacement, 6-decimal precision, price update & guards.');
+    console.log('[PASS] Test 1: Non-cumulative 70/30 ad revenue split, six-decimal precision, no token price output.');
   }
 
-  // ---------------------------------------------------------------------------
   // TEST 2: Permanent Ad Deletion + Preservation of Claims, Wallets & Ledger
   // ---------------------------------------------------------------------------
   {
@@ -219,204 +204,49 @@ async function runTests() {
   }
 
   // ---------------------------------------------------------------------------
-  // TEST 4: Real Express HTTP Tests for Offerwall.GG -> Taska Coin Postbacks
+  // TEST 4: Taska Offerwall cash-to-TSK conversion is disabled
   // ---------------------------------------------------------------------------
   {
-    const testSecret = 'test_taska_offerwall_hmac_secret_2026_isolated';
-    const prevSecret = process.env.OFFERWALL_GG_SECRET;
-    process.env.OFFERWALL_GG_SECRET = testSecret;
-
-    const activeUserId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-    const frozenUserId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-    const missingUserId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-
-    const wallets = new Map<string, { mined_units: number; is_frozen: boolean; wallet_status: string }>([
-      [activeUserId, { mined_units: 100_000, is_frozen: false, wallet_status: 'active' }],
-      [frozenUserId, { mined_units: 50_000, is_frozen: true, wallet_status: 'frozen' }],
-    ]);
-    const postbacks = new Map<string, { reward_units: number; ledger_transaction_id: string }>();
-    const ledger: Array<{ user_id: string; tx: string; units: number }> = [];
-    const priceYerPerYt = 19.49;
-    const priceUsdPerYt = 0.01218125;
-
     const mockAdminClient: any = {
-      rpc: async (fn: string, params: any) => {
-        assert.equal(fn, 'yt_process_offerwall_gg_postback');
-        const tx = String(params.p_external_tx_id || '').trim();
-        const uid = String(params.p_user_id || '').trim();
-        const rawAmount = Number(params.p_raw_amount);
-        const rawCurrency = String(params.p_raw_currency || '').trim();
-
-        if (!tx) return { data: null, error: { message: 'INVALID_TRANSACTION_ID' } };
-        if (!Number.isFinite(rawAmount) || rawAmount <= 0) return { data: null, error: { message: 'INVALID_AMOUNT' } };
-
-        const existing = postbacks.get(tx);
-        if (existing) {
-          return {
-            data: { success: true, duplicate: true, external_tx_id: tx, reward_units: existing.reward_units },
-            error: null,
-          };
-        }
-
-        const wallet = wallets.get(uid);
-        if (!wallet) return { data: null, error: { message: 'WALLET_NOT_FOUND' } };
-        if (wallet.is_frozen || wallet.wallet_status !== 'active') {
-          return { data: null, error: { message: 'WALLET_FROZEN' } };
-        }
-
-        const upper = rawCurrency.toUpperCase();
-        let rewardUnits = 0;
-        if (['TSK', 'YT', 'TASKA', 'TASKA COIN'].includes(upper)) {
-          rewardUnits = Math.round(rawAmount * 100000);
-        } else if (['YER', 'YEMENI RIAL'].includes(upper) || ['ريال يمني', 'ر.ي'].includes(rawCurrency)) {
-          rewardUnits = Math.round((rawAmount / priceYerPerYt) * 100000);
-        } else if (upper === 'USD') {
-          rewardUnits = Math.round((rawAmount / priceUsdPerYt) * 100000);
-        } else {
-          return { data: null, error: { message: 'UNSUPPORTED_CURRENCY' } };
-        }
-
-        const ledgerId = crypto.randomUUID();
-        postbacks.set(tx, { reward_units: rewardUnits, ledger_transaction_id: ledgerId });
-        wallet.mined_units += rewardUnits;
-        ledger.push({ user_id: uid, tx, units: rewardUnits });
-
-        return {
-          data: {
-            success: true,
-            duplicate: false,
-            external_tx_id: tx,
-            reward_units: rewardUnits,
-            balance_after_units: wallet.mined_units,
-            ledger_transaction_id: ledgerId,
-          },
-          error: null,
-        };
+      rpc: async () => {
+        throw new Error('Taska Offerwall must not call a credit RPC.');
       },
     };
 
     const app = express();
     app.use(express.json());
     const handlers = createTaskaOfferwallHandlers({ getAdminClient: () => mockAdminClient });
+    app.all('/api/taska/offerwall-gg/url', handlers.getOfferWallUrl);
     app.all('/api/taska/offerwall-gg/postback', handlers.handlePostback);
 
     const server = http.createServer(app);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
     const port = (server.address() as any).port;
-    const base = `http://127.0.0.1:${port}/api/taska/offerwall-gg/postback`;
+    const base = `http://127.0.0.1:${port}/api/taska/offerwall-gg`;
 
     try {
-      // 4a. Test ping
-      const ping = await fetch(`${base}?test=1`);
+      const ping = await fetch(`${base}/postback?test=1`);
       assert.equal(ping.status, 200);
       assert.equal(await ping.text(), 'OK');
-      assert.equal(ledger.length, 0);
 
-      // 4b. Valid HMAC-signed postback in ريال يمني -> credits 1.00000 TSK (100,000 units)
-      const tx1 = 'owgg-tx-001';
-      const amt1 = '19.49';
-      const sig1 = signOfferwall(testSecret, activeUserId, tx1, amt1);
-      const res1 = await fetch(
-        `${base}?userId=${activeUserId}&transactionId=${tx1}&currencyAmount=${amt1}&currencyName=${encodeURIComponent('ريال يمني')}&status=credited&signature=${sig1}`
+      const postback = await fetch(
+        `${base}/postback?userId=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa&transactionId=blocked-1&currencyAmount=10&currencyName=USD`
       );
-      assert.equal(res1.status, 200);
-      assert.equal(await res1.text(), 'OK');
-      assert.equal(wallets.get(activeUserId)!.mined_units, 200_000);
-      assert.equal(ledger.length, 1);
+      assert.equal(postback.status, 410);
+      assert.equal(await postback.text(), 'TASKA_REWARDS_NOT_CASH_CONVERTIBLE');
 
-      // 4c. Exact duplicate replay -> 200 OK, zero duplicate credit!
-      const dup1 = await fetch(
-        `${base}?userId=${activeUserId}&transactionId=${tx1}&currencyAmount=${amt1}&currencyName=${encodeURIComponent('ريال يمني')}&status=credited&signature=${sig1}`
-      );
-      assert.equal(dup1.status, 200);
-      assert.equal(wallets.get(activeUserId)!.mined_units, 200_000);
-      assert.equal(ledger.length, 1);
+      const wallUrl = await fetch(`${base}/url`);
+      assert.equal(wallUrl.status, 410);
+      const wallBody = await wallUrl.json();
+      assert.equal(wallBody.code, 'TASKA_OFFERWALL_DISABLED');
 
-      // 4d. Valid HMAC-signed postback in TSK -> credits 25,000 units (0.25000 TSK)
-      const tx2 = 'owgg-tx-002';
-      const amt2 = '0.25';
-      const sig2 = signOfferwall(testSecret, activeUserId, tx2, amt2);
-      const res2 = await fetch(
-        `${base}?userId=${activeUserId}&transactionId=${tx2}&currencyAmount=${amt2}&currencyName=TSK&signature=${sig2}`
-      );
-      assert.equal(res2.status, 200);
-      assert.equal(wallets.get(activeUserId)!.mined_units, 225_000);
-      assert.equal(ledger.length, 2);
-
-      // 4e. Invalid signature -> 403 FORBIDDEN
-      const badSig = await fetch(
-        `${base}?userId=${activeUserId}&transactionId=owgg-bad-sig&currencyAmount=10&currencyName=YER&signature=${'0'.repeat(64)}`
-      );
-      assert.equal(badSig.status, 403);
-      assert.equal(ledger.length, 2);
-
-      // 4f. Negative amount -> 400 INVALID_AMOUNT
-      const negSig = signOfferwall(testSecret, activeUserId, 'owgg-neg', '-10');
-      const negRes = await fetch(
-        `${base}?userId=${activeUserId}&transactionId=owgg-neg&currencyAmount=-10&currencyName=YER&signature=${negSig}`
-      );
-      assert.equal(negRes.status, 400);
-      assert.equal(await negRes.text(), 'INVALID_AMOUNT');
-
-      // 4g. Zero amount -> 400 INVALID_AMOUNT
-      const zeroSig = signOfferwall(testSecret, activeUserId, 'owgg-zero', '0');
-      const zeroRes = await fetch(
-        `${base}?userId=${activeUserId}&transactionId=owgg-zero&currencyAmount=0&currencyName=YER&signature=${zeroSig}`
-      );
-      assert.equal(zeroRes.status, 400);
-
-      // 4h. Unsupported currency -> 400 UNSUPPORTED_CURRENCY
-      const eurSig = signOfferwall(testSecret, activeUserId, 'owgg-eur', '10');
-      const eurRes = await fetch(
-        `${base}?userId=${activeUserId}&transactionId=owgg-eur&currencyAmount=10&currencyName=EUR&signature=${eurSig}`
-      );
-      assert.equal(eurRes.status, 400);
-      assert.equal(await eurRes.text(), 'UNSUPPORTED_CURRENCY');
-
-      // 4i. Disallowed status -> 400 INVALID_STATUS
-      const revSig = signOfferwall(testSecret, activeUserId, 'owgg-rev', '10');
-      const revRes = await fetch(
-        `${base}?userId=${activeUserId}&transactionId=owgg-rev&currencyAmount=10&currencyName=YER&status=reversed&signature=${revSig}`
-      );
-      assert.equal(revRes.status, 400);
-      assert.equal(await revRes.text(), 'INVALID_STATUS');
-
-      // 4j. Invalid user UUID -> 400 INVALID_USER
-      const badUser = await fetch(
-        `${base}?userId=not-a-uuid&transactionId=owgg-u&currencyAmount=10&currencyName=YER&signature=${'a'.repeat(64)}`
-      );
-      assert.equal(badUser.status, 400);
-
-      // 4k. Missing wallet -> 404 WALLET_NOT_FOUND
-      const missSig = signOfferwall(testSecret, missingUserId, 'owgg-miss', '10');
-      const missRes = await fetch(
-        `${base}?userId=${missingUserId}&transactionId=owgg-miss&currencyAmount=10&currencyName=YER&signature=${missSig}`
-      );
-      assert.equal(missRes.status, 404);
-      assert.equal(await missRes.text(), 'WALLET_NOT_FOUND');
-
-      // 4l. Frozen wallet -> 403 WALLET_FROZEN
-      const frzSig = signOfferwall(testSecret, frozenUserId, 'owgg-frz', '10');
-      const frzRes = await fetch(
-        `${base}?userId=${frozenUserId}&transactionId=owgg-frz&currencyAmount=10&currencyName=YER&signature=${frzSig}`
-      );
-      assert.equal(frzRes.status, 403);
-      assert.equal(await frzRes.text(), 'WALLET_FROZEN');
-
-      assert.equal(wallets.get(activeUserId)!.mined_units, 225_000);
-      assert.equal(ledger.length, 2);
-      console.log(
-        '[PASS] Test 4: Express Offerwall.GG postback verified (HMAC valid credit, idempotent duplicate replay, TSK & ريال يمني conversion, invalid sig 403, negative/zero/status/currency/UUID 400, missing 404, frozen 403).'
-      );
+      console.log('[PASS] Test 4: Taska Offerwall test ping remains available; cash/YER-to-TSK URL and postbacks are blocked.');
     } finally {
       server.close();
-      if (prevSecret === undefined) delete process.env.OFFERWALL_GG_SECRET;
-      else process.env.OFFERWALL_GG_SECRET = prevSecret;
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // TEST 5: Live Read-Only Supabase Benchmark & Migration Status Verification
+  // TEST 5: Live Read-Only Supabase Benchmark & Taska Economy Verification
   // ---------------------------------------------------------------------------
   {
     const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -424,27 +254,35 @@ async function runTests() {
     if (supabaseUrl && serviceRole) {
       const sb = createClient(supabaseUrl, serviceRole);
       const t0 = performance.now();
-      const [metricsRes, adsRes, walletsRes] = await Promise.all([
+      const [metricsRes, adsRes, walletsRes, allocationsRes] = await Promise.all([
         sb.rpc('yt_get_live_metrics'),
         sb.from('yt_mining_ads').select('id,title,is_active,sort_order').order('sort_order'),
         sb.from('yt_wallets').select('user_id,mined_units,wallet_status,is_frozen').limit(10),
+        sb.from('yt_token_allocations').select('allocation_key,percentage,allocated_units,distributed_units,remaining_units'),
       ]);
       const elapsedMs = Math.round(performance.now() - t0);
       assert.equal(metricsRes.error, null);
       assert.equal(adsRes.error, null);
       assert.equal(walletsRes.error, null);
+      assert.equal(allocationsRes.error, null);
 
-      // Check live migration presence (read-only)
-      const postbackTableCheck = await sb.from('yt_offerwall_gg_postbacks').select('id').limit(1);
-      const migrationApplied = !postbackTableCheck.error;
-
-      console.log(
-        `[PASS] Test 5 (Live Read-Only Supabase): parallel yt_get_live_metrics + yt_mining_ads (${adsRes.data?.length ?? 0} rows) + yt_wallets (${walletsRes.data?.length ?? 0} rows) completed in ${elapsedMs}ms.`
+      const metrics = Array.isArray(metricsRes.data) ? metricsRes.data[0] : metricsRes.data;
+      const totalAllocatedUnits = (allocationsRes.data || []).reduce(
+        (sum: number, row: any) => sum + Number(row.allocated_units || 0),
+        0
       );
+      const totalAllocationPercent = (allocationsRes.data || []).reduce(
+        (sum: number, row: any) => sum + Number(row.percentage || 0),
+        0
+      );
+      assert.equal(totalAllocatedUnits, 2_000_000_000_000);
+      assert.equal(totalAllocationPercent, 100);
+      assert.equal(Number(metrics?.max_supply_yt), 20_000_000);
+      assert.equal(metrics?.price_usd_per_yt, null);
+      assert.equal(metrics?.price_yer_per_yt, null);
+
       console.log(
-        `[INFO] Live Supabase migration 20261202000000 status: ${
-          migrationApplied ? 'APPLIED' : 'PENDING_MANUAL_EXECUTION_IN_SQL_EDITOR'
-        }`
+        `[PASS] Test 5 (Live Read-Only Supabase): metrics + ads (${adsRes.data?.length ?? 0}) + wallets (${walletsRes.data?.length ?? 0}) + six canonical allocations verified in ${elapsedMs}ms.`
       );
     } else {
       console.log('[SKIP] Test 5: Live Supabase env vars unavailable.');
