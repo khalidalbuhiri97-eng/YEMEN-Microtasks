@@ -83,7 +83,9 @@ const msg = (e: any) => {
     ['INVALID_REVENUE_AMOUNT', 'أدخل مبلغ إيرادات صحيح أكبر من الصفر.'],
     ['AD_NOT_FOUND', 'الإعلان غير موجود أو تم حذفه مسبقاً من قاعدة البيانات.'],
     ['WALLET_NOT_FOUND', 'لم يتم العثور على محفظة Taska Coin لهذا الحساب.'],
-    ['PRICE_NOT_AVAILABLE', 'تعذر تحديد السعر اللحظي لعملة Taska Coin حالياً.'],
+    ['PRICE_NOT_AVAILABLE', 'لا يوجد سعر ابتدائي معلن لعملة Taska Coin.'],
+    ['TASKA_CASH_REDEMPTION_DISABLED', 'مكافآت TSK داخلية فقط، ولا يمكن تحويلها إلى أموال أو سحبها نقدياً حالياً.'],
+    ['TASKA_REWARDS_NOT_CASH_CONVERTIBLE', 'لا يمكن تحويل عائدات نقدية أو أرصدة YER إلى مكافآت TSK.'],
     ['AD_DELETE_REQUIRES_MIGRATION', 'دالة الحذف النهائي لم تُطبّق بعد على قاعدة البيانات. يرجى تنفيذ ملف الترحيل 20261202000000 على Supabase.']
   ];
   return map.find(([k]) => s.includes(k))?.[1] || s;
@@ -1222,82 +1224,35 @@ export const YtEcosystemApp: React.FC<Props> = ({
                 </p>
               </div>
 
-              {/* بطاقة التحويل الداخلي (TSK Pay P2P) */}
-              <div className="tsk-card rounded-3xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-extrabold text-amber-300">💸 تحويل داخلي فوري (TSK Pay)</h3>
-                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-400">
-                    رسوم 3%
-                  </span>
-                </div>
-
-                <input
-                  value={payId}
-                  onChange={(e) => setPayId(e.target.value)}
-                  placeholder="عنوان محفظة المستلم (0xTSK...)"
-                  dir="ltr"
-                  className="w-full rounded-xl border border-slate-700 bg-[#060910] p-2.5 font-mono text-xs text-amber-100 outline-none focus:border-amber-400"
-                />
-
+              {/* تحويلات TSK الداخلية متاحة؛ لا يوجد تحويل نقدي */}
+              <div className="tsk-card rounded-3xl border border-amber-500/25 p-4 space-y-3">
+                <h3 className="text-xs font-extrabold text-amber-300">💸 تحويل داخلي بين محافظ TSK</h3>
+                <p className="text-xs leading-6 text-slate-300">
+                  يمكنك تحويل TSK بين محافظ المنصة فقط. هذه التحويلات لا تمثل دفعاً نقدياً ولا تتيح سحب العملة أو استبدالها بالدولار أو الريال اليمني.
+                </p>
+                <input value={payId} onChange={(e) => setPayId(e.target.value)} placeholder="عنوان محفظة المستلم (0xTSK...)" dir="ltr" className="w-full rounded-xl border border-slate-700 bg-[#060910] p-2.5 font-mono text-xs text-amber-100 outline-none focus:border-amber-400" />
                 <div className="grid grid-cols-2 gap-2">
-                  <input
-                    value={payAmount}
-                    onChange={(e) => setPayAmount(e.target.value)}
-                    inputMode="decimal"
-                    placeholder="المبلغ بـ TSK"
-                    className="min-w-0 rounded-xl border border-slate-700 bg-[#060910] p-2.5 font-mono text-xs text-white outline-none focus:border-amber-400"
-                  />
-                  <input
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value)}
-                    inputMode="numeric"
-                    type="password"
-                    maxLength={6}
-                    placeholder="رمز PIN"
-                    className="min-w-0 rounded-xl border border-slate-700 bg-[#060910] p-2.5 text-center font-mono text-xs text-amber-300 outline-none focus:border-amber-400"
-                  />
+                  <input value={payAmount} onChange={(e) => setPayAmount(e.target.value)} inputMode="decimal" placeholder="المبلغ بـ TSK" className="min-w-0 rounded-xl border border-slate-700 bg-[#060910] p-2.5 font-mono text-xs text-white outline-none focus:border-amber-400" />
+                  <input value={pin} onChange={(e) => setPin(e.target.value)} inputMode="numeric" type="password" maxLength={6} placeholder="رمز PIN" className="min-w-0 rounded-xl border border-slate-700 bg-[#060910] p-2.5 text-center font-mono text-xs text-amber-300 outline-none focus:border-amber-400" />
                 </div>
-
-                <input
-                  value={payNote}
-                  onChange={(e) => setPayNote(e.target.value)}
-                  placeholder="ملاحظة للتحويل (اختياري)"
-                  className="w-full rounded-xl border border-slate-700 bg-[#060910] p-2.5 text-xs text-white outline-none focus:border-amber-400"
-                />
-
+                <input value={payNote} onChange={(e) => setPayNote(e.target.value)} placeholder="ملاحظة للتحويل (اختياري)" className="w-full rounded-xl border border-slate-700 bg-[#060910] p-2.5 text-xs text-white outline-none focus:border-amber-400" />
                 <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-amber-500/20 bg-[#060910] p-2.5 text-center text-[10px]">
-                  <div>
-                    <span className="text-slate-400">المبلغ</span>
-                    <b className="mt-0.5 block font-mono text-white">{Number(payAmount || 0).toFixed(5)}</b>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">العمولة 3%</span>
-                    <b className="mt-0.5 block font-mono text-amber-300">{fee.toFixed(5)}</b>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">الصافي 97%</span>
-                    <b className="mt-0.5 block font-mono text-emerald-400">{net.toFixed(5)}</b>
-                  </div>
+                  <div><span className="text-slate-400">المبلغ</span><b className="mt-0.5 block font-mono text-white">{Number(payAmount || 0).toFixed(5)}</b></div>
+                  <div><span className="text-slate-400">العمولة 3%</span><b className="mt-0.5 block font-mono text-amber-300">{fee.toFixed(5)}</b></div>
+                  <div><span className="text-slate-400">الصافي 97%</span><b className="mt-0.5 block font-mono text-emerald-400">{net.toFixed(5)}</b></div>
                 </div>
-
                 <button
                   disabled={busy || !payId || !payAmount || !pin}
                   onClick={() =>
                     run(
                       () => api.sendPay(payId, Number(payAmount), pin, payNote),
                       'تم تحويل TSK Pay وتسجيل العمولة بنجاح.',
-                      {
-                        scope: 'wallet',
-                        onSuccess: () => {
-                          setPayAmount('');
-                          setPayNote('');
-                        }
-                      }
+                      { scope: 'wallet', onSuccess: () => { setPayAmount(''); setPayNote(''); } }
                     )
                   }
                   className="tsk-gold-btn flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-xs"
                 >
-                  <Send size={14} /> إرسال التحويل الآن
+                  <Send size={14} /> إرسال التحويل الداخلي
                 </button>
               </div>
 
