@@ -31,6 +31,7 @@ import { SmartLinkModal } from '../tasks/SmartLinkModal.tsx';
 import { SurveyRunnerModal } from '../tasks/SurveyRunnerModal.tsx';
 import { TaskExecutionModal } from '../tasks/TaskExecutionModal.tsx';
 import { EmailVerificationBanner } from '../common/EmailVerificationBanner.tsx';
+import { PlatformLargeAd, PlatformSmallAd } from '../ads/PlatformAdPlacements.tsx';
 
 type QuickFilterType = 'all' | 'featured' | 'popular' | 'quick';
 type SortOptionType = 'recommended' | 'newest' | 'reward_desc' | 'quickest';
@@ -417,6 +418,20 @@ export const TasksView: React.FC<TasksViewProps> = ({ initialCategory }) => {
     });
   }, [combinedTasks, selectedCategory, quickFilter, difficultyFilter, sortBy, favoriteIds, searchQuery]);
 
+  // Insert a compact banner after every two smart-link tasks without changing task order.
+  const smartLinkAdAfterIds = useMemo(() => {
+    let smartLinkCount = 0;
+    const ids: string[] = [];
+    displayedTasks.forEach((task) => {
+      const rawKind = task.taskKind || task.taskMeta?.taskKind || inferTaskKindFromCategory(task.category);
+      const isSmartLink = rawKind === 'smart_links' || task.category === 'smart_links' || Boolean(task.taskMeta?.fields?.useSmartLinkPostback);
+      if (!isSmartLink) return;
+      smartLinkCount += 1;
+      if (smartLinkCount % 2 === 0) ids.push(task.id);
+    });
+    return ids;
+  }, [displayedTasks]);
+
   const quickPills = useMemo(() => {
     const catBySlug = new Map(categories.map((c) => [c.slug, c]));
     return [
@@ -653,17 +668,24 @@ export const TasksView: React.FC<TasksViewProps> = ({ initialCategory }) => {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {displayedTasks.map((task) => (
-            <TaskVisualCard
-              key={task.id}
-              task={task}
-              isFavorited={favoriteIds.includes(task.id) || Boolean(task.isFavorited)}
-              onStart={handleStartTask}
-              onInfo={handleInfoTask}
-              onToggleFavorite={toggleFavorite}
-            />
+            <React.Fragment key={task.id}>
+              <TaskVisualCard
+                task={task}
+                isFavorited={favoriteIds.includes(task.id) || Boolean(task.isFavorited)}
+                onStart={handleStartTask}
+                onInfo={handleInfoTask}
+                onToggleFavorite={toggleFavorite}
+              />
+              {smartLinkAdAfterIds.includes(task.id) && (
+                <PlatformSmallAd placementId={`tasks-smartlink-after-${task.id}`} className="lg:col-span-2" />
+              )}
+            </React.Fragment>
           ))}
         </div>
       )}
+
+      {/* Large banner is reserved for the end of the official task list. */}
+      <PlatformLargeAd placementId="tasks-list-end-large" className="mt-5" />
 
       {/* Dynamic Multi-Type Task Execution & Proof Modal */}
       {activeTask && (
