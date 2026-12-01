@@ -11,6 +11,7 @@ import { useAuth } from '../../context/AuthContext.tsx';
 import { ClixWallIcon } from '../common/ClixWallIcon.tsx';
 import { ClixWallHomeCard } from '../home/ClixWallHomeCard.tsx';
 import { OpenOfferWallsPreview } from '../home/OpenOfferWallsPreview.tsx';
+import { PlatformSmallAd } from '../ads/PlatformAdPlacements.tsx';
 import { getCacheItem, saveCacheItem } from '../../services/offlineCache.ts';
 
 interface HeroProps {
@@ -90,7 +91,7 @@ export const Hero: React.FC<HeroProps> = ({
           {/* Logged-in users see the actual offer walls; visitors keep the existing entry card. */}
           <div className="lg:col-span-6">
             {user && user.role !== 'advertiser' ? (
-              <OpenOfferWallsPreview />
+              <OpenOfferWallsPreview compact placementPrefix="home" />
             ) : (
               <div className="w-full max-w-lg mx-auto">
                 <ClixWallHomeCard
@@ -101,6 +102,8 @@ export const Hero: React.FC<HeroProps> = ({
             )}
           </div>
         </div>
+
+        <PlatformSmallAd placementId="home-main-small" className="mt-4" />
 
         <div className="mt-7 pt-5 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="text-right">
