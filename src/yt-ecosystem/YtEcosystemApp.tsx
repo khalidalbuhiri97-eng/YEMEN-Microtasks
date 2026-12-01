@@ -294,23 +294,6 @@ export const YtEcosystemApp: React.FC<Props> = ({
     return () => window.clearInterval(id);
   }, [session]);
 
-  // حساب السعر اللحظي للعملة الواحدة استناداً إلى صندوق السيولة وعدد العملات المعدّنة
-  const computedLivePriceUsd = useMemo(() => {
-    const apiPrice = Number(metrics?.price_usd_per_yt || 0);
-    if (apiPrice > 0) return apiPrice;
-    const poolUsd = Number(metrics?.ad_pool_usd || 0);
-    const minedYt = Number(metrics?.total_mined_yt || 0);
-    if (poolUsd > 0 && minedYt > 0) return poolUsd / minedYt;
-    return 0;
-  }, [metrics]);
-
-  const computedLivePriceYer = useMemo(() => {
-    const apiYer = Number(metrics?.price_yer_per_yt || 0);
-    if (apiYer > 0) return apiYer;
-    const rate = Number(metrics?.yer_per_usd || 530);
-    return computedLivePriceUsd * rate;
-  }, [metrics, computedLivePriceUsd]);
-
   const tradingLocked = !!phase?.is_trading_locked;
   const remainingSeconds = Math.max(
     0,
@@ -599,7 +582,6 @@ export const YtEcosystemApp: React.FC<Props> = ({
   const dailyClaimed = useMemo(() => new Set(claims.map((c) => c.ad_id)), [claims]);
   const nextDailyClick = [1, 2, 3, 4, 5].find((n) => !dailyClickClaims.includes(n)) || 6;
   const totalUserUnits = Number(wallet?.mined_units || 0) + Number(wallet?.withdrawable_units || 0);
-  const totalUserValueUsd = (totalUserUnits / 100000) * computedLivePriceUsd;
   const fee = Number(payAmount || 0) * 0.03;
   const net = Number(payAmount || 0) - fee;
 
@@ -648,13 +630,11 @@ export const YtEcosystemApp: React.FC<Props> = ({
         </div>
         <div className="mt-3.5 grid grid-cols-2 gap-2 rounded-2xl border border-amber-500/20 bg-[#060910]/80 p-3">
           <div>
-            <p className="text-[10px] text-slate-400">سعر العملة (1 TSK)</p>
-            <p className="mt-0.5 font-mono text-sm font-black text-emerald-400" dir="ltr">
-              {usd(computedLivePriceUsd)}
-            </p>
+            <p className="text-[10px] text-slate-400">سعر العملة</p>
+            <p className="mt-0.5 text-xs font-black text-amber-200">غير محدد حتى بدء التداول</p>
           </div>
           <div className="text-left">
-            <p className="text-[10px] text-slate-400">صندوق السيولة</p>
+            <p className="text-[10px] text-slate-400">رصيد صندوق السيولة المخصص</p>
             <p className="mt-0.5 font-mono text-sm font-black text-amber-300" dir="ltr">
               {usdShort(metrics?.ad_pool_usd || 0)}
             </p>
@@ -814,48 +794,17 @@ export const YtEcosystemApp: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* السعر اللحظي للعملة الواحدة بجانب صندوق السيولة مباشرة */}
+          {/* سياسة السعر والسيولة: لا يوجد سعر معلن قبل التداول */}
           <div className="mt-2.5 grid grid-cols-2 gap-2">
-            {/* 1. السعر اللحظي للعملة الواحدة (1 TSK) */}
-            <div
-              role="button"
-              tabIndex={0}
-
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); } }}
-              aria-label="عرض سعر Taska Coin اللحظي"
-              className="flex cursor-pointer flex-col justify-between rounded-2xl border border-emerald-500/25 bg-[#0E1422]/95 px-3 py-2 transition active:scale-[0.99]"
-            >
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-[10px] font-bold text-slate-300">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                  سعر العملة (1 TSK)
-                </span>
-                <span className="font-mono text-[9px] text-emerald-400/80">LIVE</span>
-              </div>
-              <div className="mt-0.5 flex items-baseline justify-between gap-1">
-                <span className="font-mono text-sm font-black text-emerald-400" dir="ltr">
-                  {usd(computedLivePriceUsd)}
-                </span>
-                <span className="truncate font-mono text-[9px] text-slate-400">
-                  {computedLivePriceYer.toFixed(2)} ر.ي
-                </span>
-              </div>
+            <div className="flex flex-col justify-center rounded-2xl border border-slate-700 bg-[#0E1422]/95 px-3 py-2">
+              <span className="text-[10px] font-bold text-slate-300">سعر العملة</span>
+              <span className="mt-1 text-xs font-black text-amber-200">غير محدد حتى بدء التداول</span>
             </div>
-
-            {/* 2. صندوق السيولة الداعم للعملة */}
-            <div className="flex flex-col justify-between rounded-2xl border border-amber-500/25 bg-[#0E1422]/95 px-3 py-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-slate-300">💧 صندوق السيولة</span>
-                <span className="rounded bg-amber-500/15 px-1.5 font-mono text-[9px] text-amber-300">POOL</span>
-              </div>
-              <div className="mt-0.5 flex items-baseline justify-between gap-1">
-                <span className="font-mono text-sm font-black text-amber-300" dir="ltr">
-                  {usdShort(metrics?.ad_pool_usd || 0)}
-                </span>
-                <span className="truncate font-mono text-[9px] text-slate-400">
-                  معدّن: {Number(metrics?.total_mined_yt || 0).toFixed(2)}
-                </span>
-              </div>
+            <div className="flex flex-col justify-center rounded-2xl border border-amber-500/25 bg-[#0E1422]/95 px-3 py-2">
+              <span className="text-[10px] font-bold text-slate-300">رصيد صندوق السيولة المخصص</span>
+              <span className="mt-1 font-mono text-sm font-black text-amber-300" dir="ltr">
+                {usdShort(metrics?.ad_pool_usd || 0)}
+              </span>
             </div>
           </div>
 
@@ -1216,27 +1165,18 @@ export const YtEcosystemApp: React.FC<Props> = ({
                     </span>
                   </div>
                   <div className="rounded-2xl border border-emerald-500/20 bg-[#060910]/80 p-2.5">
-                    <span className="block text-[10px] text-slate-400">القابل للسحب والتحويل</span>
+                    <span className="block text-[10px] text-slate-400">رصيد متاح داخل Taska</span>
                     <span className="mt-0.5 block font-mono text-sm font-extrabold text-emerald-400">
                       {ytc(wallet?.withdrawable_units || 0)}
                     </span>
                   </div>
                 </div>
 
-                {/* القيمة التقديرية بالدولار والريال اليمني */}
-                <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-amber-500/20 pt-2.5">
-                  <div className="rounded-2xl border border-slate-800 bg-[#060910]/70 p-2.5">
-                    <span className="block text-[10px] text-slate-400">قيمة محفظتك (USD)</span>
-                    <span className="font-mono text-xs font-extrabold text-emerald-400" dir="ltr">
-                      {usd(totalUserValueUsd)}
-                    </span>
-                  </div>
-                  <div className="rounded-2xl border border-slate-800 bg-[#060910]/70 p-2.5">
-                    <span className="block text-[10px] text-slate-400">المعادل التقريبي (YER)</span>
-                    <span className="font-mono text-xs font-extrabold text-amber-300">
-                      {(totalUserValueUsd * Number(metrics?.yer_per_usd || 530)).toFixed(2)} ر.ي
-                    </span>
-                  </div>
+                <div className="mt-2.5 rounded-2xl border border-amber-500/25 bg-[#060910]/75 p-3">
+                  <p className="text-[11px] leading-6 text-slate-300">
+                    رصيد التعدين هو وحدات داخلية من TSK فقط، ولا يمثل رصيداً نقدياً أو قيمة مضمونة بالدولار أو الريال اليمني.
+                    لا يوجد سعر ابتدائي معلن للعملة.
+                  </p>
                 </div>
 
                 {/* عنوان المحفظة TSK Pay */}
@@ -1274,62 +1214,12 @@ export const YtEcosystemApp: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* بطاقة تسييل رصيد التعدين */}
-              <div className="tsk-card rounded-3xl p-4 space-y-3">
-                <h3 className="text-xs font-extrabold text-amber-300">
-                  ⚡ تسييل رصيد التعدين إلى قابل للسحب
-                </h3>
-                <button
-                  disabled={busy || startingAdId !== null}
-                  onClick={() => {
-                    const a = ads.find((x) => x.ad_type === 'banner_ad') || ads[0];
-                    if (a) startAd(a, 'liquidation');
-                    else notify('لا يوجد إعلان تسييل نشط حالياً.', 'error');
-                  }}
-                  className="w-full rounded-xl border border-amber-400/40 bg-amber-500/15 py-2.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25"
-                >
-                  1. مشاهدة إعلان التحقق لفتح التسييل
-                </button>
-                {liquidationToken && (
-                  <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-bold text-emerald-300">
-                    ✓ تم التحقق من الإعلان. أدخل المبلغ ورمز PIN للتأكيد.
-                  </p>
-                )}
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    value={liquidateAmount}
-                    onChange={(e) => setLiquidateAmount(e.target.value)}
-                    inputMode="decimal"
-                    placeholder="المبلغ بـ TSK"
-                    className="min-w-0 rounded-xl border border-slate-700 bg-[#060910] p-2.5 font-mono text-xs text-white outline-none focus:border-amber-400"
-                  />
-                  <input
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value)}
-                    inputMode="numeric"
-                    type="password"
-                    maxLength={6}
-                    placeholder="PIN المحفظة"
-                    className="min-w-0 rounded-xl border border-slate-700 bg-[#060910] p-2.5 text-center font-mono text-xs text-amber-300 outline-none focus:border-amber-400"
-                  />
-                </div>
-                <button
-                  disabled={busy || !liquidationToken || !pin}
-                  onClick={() =>
-                    run(
-                      () =>
-                        api.liquidate(Number(liquidateAmount), pin, liquidationToken).then((x) => {
-                          setLiquidationToken('');
-                          return x;
-                        }),
-                      'تم تسييل الرصيد بنجاح.',
-                      { scope: 'wallet' }
-                    )
-                  }
-                  className="tsk-gold-btn w-full rounded-xl py-2.5 text-xs"
-                >
-                  2. تأكيد التسييل الآن
-                </button>
+              <div className="tsk-card rounded-3xl border border-amber-500/25 p-4">
+                <h3 className="text-xs font-extrabold text-amber-300">🔒 لا يوجد تسييل نقدي حالياً</h3>
+                <p className="mt-2 text-xs leading-6 text-slate-300">
+                  مكافآت التعدين بعملة TSK وليست أموالاً حقيقية. لن يتم تحويلها إلى دولار أو ريال يمني أو سحبها نقدياً في المرحلة الحالية.
+                  سيُعلن عن أي تغيير مستقبلي قبل تفعيله.
+                </p>
               </div>
 
               {/* بطاقة التحويل الداخلي (TSK Pay P2P) */}
@@ -1411,62 +1301,6 @@ export const YtEcosystemApp: React.FC<Props> = ({
                 </button>
               </div>
 
-              {/* طلب سحب خارجي */}
-              <div className="tsk-card rounded-3xl p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-extrabold text-slate-100">🏦 طلب سحب خارجي</h3>
-                  <span className="text-[10px] text-slate-400">
-                    محجوز: {ytc(wallet?.withdrawal_pending_units || 0)}
-                  </span>
-                </div>
-                {tradingLocked && (
-                  <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-200">
-                    🔒 السحب الخارجي مغلق مؤقتاً حتى انتهاء مرحلة الإطلاق ({countdown}).
-                  </p>
-                )}
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    value={withdrawAmount}
-                    onChange={(e) => setWithdrawAmount(e.target.value)}
-                    inputMode="decimal"
-                    placeholder="المبلغ بـ TSK"
-                    className="min-w-0 rounded-xl border border-slate-700 bg-[#060910] p-2.5 font-mono text-xs text-white"
-                  />
-                  <input
-                    value={payoutMethod}
-                    onChange={(e) => setPayoutMethod(e.target.value)}
-                    placeholder="الوسيلة (الكريمي / جوالي...)"
-                    className="min-w-0 rounded-xl border border-slate-700 bg-[#060910] p-2.5 text-xs text-white"
-                  />
-                </div>
-                <input
-                  value={payoutDestination}
-                  onChange={(e) => setPayoutDestination(e.target.value)}
-                  placeholder="رقم الحساب أو المحفظة المستلمة"
-                  className="w-full rounded-xl border border-slate-700 bg-[#060910] p-2.5 text-xs text-white"
-                />
-                <button
-                  disabled={
-                    busy || tradingLocked || !withdrawAmount || !payoutMethod || !payoutDestination || !pin
-                  }
-                  onClick={() =>
-                    run(
-                      () => api.requestWithdrawal(Number(withdrawAmount), payoutMethod, payoutDestination, pin),
-                      'تم حجز المبلغ وإرسال طلب السحب للمراجعة.',
-                      {
-                        scope: 'wallet',
-                        onSuccess: () => {
-                          setWithdrawAmount('');
-                        }
-                      }
-                    )
-                  }
-                  className="tsk-gold-btn w-full rounded-xl py-2.5 text-xs"
-                >
-                  <ArrowDownToLine size={13} className="ml-1 inline" /> إرسال طلب السحب
-                </button>
-              </div>
-
               {/* سجل حركات المحفظة */}
               <div className="tsk-card rounded-3xl p-4">
                 <h3 className="mb-2.5 text-xs font-extrabold text-slate-100">📜 سجل حركات المحفظة</h3>
@@ -1512,83 +1346,22 @@ export const YtEcosystemApp: React.FC<Props> = ({
                 <AdsterraAd placementId="ytcoin-market-468x60" adKey="5cf71e97e1b47a9c6b2d89e879cc8c00" scriptSrc="https://bauval.org/22/5cf71e97e1b47a9c6b2d89e879cc8c00" width={468} height={60} />
               </div>
 
-              {/* بطاقة السعر اللحظي والسيولة التفصيلية */}
               <div className="tsk-vip-card rounded-3xl p-5">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] text-emerald-300">
-                  <Sparkles size={11} /> التسعير الديناميكي المربوط بالسيولة
-                </span>
-
-                <div className="mt-3 grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-[11px] text-slate-400">سعر العملة الواحدة (1 TSK)</p>
-                    <p className="mt-0.5 font-mono text-2xl font-black text-emerald-400" dir="ltr">
-                      {usd(computedLivePriceUsd)}
-                    </p>
-                    <p className="font-mono text-[11px] text-amber-300">
-                      ≈ {computedLivePriceYer.toFixed(3)} ر.ي
-                    </p>
-                  </div>
-                  <div className="border-r border-amber-500/20 pr-3">
-                    <p className="text-[11px] text-slate-400">صندوق سيولة الإعلانات</p>
-                    <p className="mt-0.5 font-mono text-2xl font-black text-amber-300" dir="ltr">
-                      {usdShort(metrics?.ad_pool_usd || 0)}
-                    </p>
-                    <p className="text-[10px] text-slate-400">موزّع على العملات المعدّنة</p>
-                  </div>
-                </div>
-
-                {phase && (
-                  <div className="mt-4 rounded-2xl border border-amber-500/25 bg-[#060910]/85 p-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-amber-200">🔒 مرحلة التأسيس (365 يوماً)</span>
-                      <span className="font-mono font-black text-amber-400">{countdown}</span>
-                    </div>
-                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-l from-[#FDE68A] to-[#F59E0B]"
-                        style={{
-                          width: `${Math.min(100, Math.max(2, (Number(phase.days_elapsed || 0) / 365) * 100))}%`
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
+                <h2 className="text-base font-black text-amber-300">اقتصاد وتوزيع Taska Coin</h2>
+                <p className="mt-2 text-xs leading-7 text-slate-300">
+                  لا يوجد سعر ابتدائي أو قيمة نقدية معلنة لعملة TSK. مكافآت التعدين أرصدة داخلية من العملة،
+                  ولا تمثل دولارات أو ريالات ولا تضمن إمكانية البيع أو الاستبدال.
+                </p>
+                <p className="mt-2 rounded-2xl border border-amber-500/25 bg-[#060910]/80 p-3 text-xs leading-6 text-amber-100">
+                  يخصص صافي عائد الإعلانات بنسبة 70% لصندوق السيولة و30% للإدارة والتشغيل.
+                  رصيد صندوق السيولة الظاهر هو تخصيص مالي داخلي، وليس مجمع تداول على الشبكة حتى يتم إيداع الأصول فعلياً.
+                </p>
               </div>
 
-              {/* منحنى تطور السعر والسيولة */}
-              <div className="tsk-card rounded-3xl p-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-xs font-extrabold text-amber-300">📈 منحنى نمو السعر والسيولة</h2>
-                  <BarChart3 size={16} className="text-amber-400" />
-                </div>
-                <div className="flex h-32 items-end gap-1.5 rounded-2xl border border-slate-800 bg-[#060910] p-3">
-                  {history.length ? (
-                    history.map((p: any) => {
-                      const maxP = Math.max(
-                        ...history.map((h: any) => Number(h.price_usd_per_yt)),
-                        0.00000001
-                      );
-                      const pct = Math.max(8, Math.min(100, (Number(p.price_usd_per_yt) / maxP) * 100));
-                      return (
-                        <div
-                          key={p.id}
-                          title={`${new Date(p.created_at).toLocaleString('ar')} — ${usd(p.price_usd_per_yt)}`}
-                          className="flex-1 rounded-t-md bg-gradient-to-t from-amber-700 via-amber-500 to-yellow-300 transition-all hover:brightness-125"
-                          style={{ height: `${pct}%` }}
-                        />
-                      );
-                    })
-                  ) : (
-                    <p className="m-auto text-xs text-slate-500">لا توجد نقاط سعر مسجلة بعد</p>
-                  )}
-                </div>
-              </div>
-
-              {/* توزيع العملة */}
               <div className="tsk-card rounded-3xl p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="text-xs font-extrabold text-slate-100">
-                    💎 التوزيع الثابت · {Number(metrics?.max_supply_yt || 100000000).toLocaleString('en-US')} TSK
+                    💎 التوزيع الثابت · {Number(metrics?.max_supply_yt || 20000000).toLocaleString('en-US')} TSK
                   </h2>
                   <Layers size={15} className="text-amber-300" />
                 </div>
@@ -2103,7 +1876,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
                     💰 تعيين وتوزيع أرباح المنصة (70% سيولة / 30% إدارة)
                   </h3>
                   <p className="text-[11px] leading-relaxed text-slate-400">
-                    عند إدخال إجمالي أرباح المنصة بالدولار، يتم <strong className="text-white">استبدال الرصيد مباشرة (غير تراكمي)</strong> بتخصيص <strong className="text-emerald-400">70% لصندوق السيولة</strong> وتحديث السعر اللحظي، و<strong className="text-amber-300">30% كحصة إدارة</strong>.
+                    عند تسجيل صافي عائد الإعلانات، يتم <strong className="text-white">تخصيص 70% لصندوق السيولة</strong> و<strong className="text-amber-300">30% للإدارة والتشغيل</strong>. لا ينتج عن هذا التوزيع سعر ابتدائي أو قيمة نقدية لعملة TSK.
                   </p>
 
                   <input
@@ -2138,22 +1911,21 @@ export const YtEcosystemApp: React.FC<Props> = ({
                             setDeposit('');
                             return x;
                           }),
-                        'تم تعيين رصيد صندوق السيولة وتحديث السعر اللحظي للعملة!',
+                        'تم تسجيل عائد الإعلانات وتوزيعه بنسبة 70% للسيولة و30% للإدارة والتشغيل.',
                         {
                           scope: 'revenue',
                           onSuccess: (res) => {
                             if (res && typeof res.pool_70 === 'number') {
                               const nextPool = Number(res.pool_70);
                               const nextAdmin = Number(res.admin_30 ?? nextPool * (30 / 70));
-                              const nextPriceUsd = Number(res.price_usd_per_yt ?? 0);
                               setMetrics((prev) =>
                                 prev
                                   ? {
                                       ...prev,
                                       ad_pool_usd: nextPool,
                                       admin_revenue_usd: nextAdmin,
-                                      price_usd_per_yt: nextPriceUsd,
-                                      price_yer_per_yt: nextPriceUsd * Number(prev.yer_per_usd || 530)
+                                      price_usd_per_yt: null,
+                                      price_yer_per_yt: null
                                     }
                                   : prev
                               );
