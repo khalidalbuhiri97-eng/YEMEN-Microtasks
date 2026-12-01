@@ -137,6 +137,10 @@ BEFORE INSERT OR DELETE OR UPDATE ON public.yt_token_allocations
 FOR EACH ROW EXECUTE FUNCTION public.yt_lock_token_allocations();
 
 -- 5) Update the live Taska supply ceilings and remaining mining/referral balances.
+-- The existing supply-cap guard hard-coded the retired 100m supply.
+-- Temporarily suspend it for this controlled migration, then pin it to the new 20m cap.
+DROP TRIGGER IF EXISTS yt_liquidity_engine_supply_cap_immutable ON public.yt_liquidity_engine;
+
 UPDATE public.yt_liquidity_engine e
 SET
   max_supply_units = 2000000000000,
@@ -151,6 +155,23 @@ FROM (
   FROM public.yt_token_allocations
 ) a
 WHERE e.singleton = true;
+
+CREATE OR REPLACE FUNCTION public.yt_lock_supply_cap()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO ''
+AS $function$
+BEGIN
+  IF TG_OP = 'DELETE' OR NEW.max_supply_units <> 2000000000000 THEN
+    RAISE EXCEPTION 'YT_TOTAL_SUPPLY_IMMUTABLE';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+CREATE TRIGGER yt_liquidity_engine_supply_cap_immutable
+BEFORE INSERT OR DELETE OR UPDATE ON public.yt_liquidity_engine
+FOR EACH ROW EXECUTE FUNCTION public.yt_lock_supply_cap();
 
 UPDATE public.yt_system_settings
 SET max_supply_units = 2000000000000,
