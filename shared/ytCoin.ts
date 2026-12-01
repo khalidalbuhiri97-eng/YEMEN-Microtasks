@@ -1,17 +1,17 @@
 import Decimal from 'decimal.js';
 
 /**
- * YT Coin Canonical Integer Sub-Unit Engine
- * - Final Max Supply Cap: 100,000,000 YT
- * - Precision: 1 YT = 1,000 integer sub-units (BIGINT)
- * - Smallest Unit: 1 sub-unit = 0.001 YT
- * - Storage, ledger math, journal entries, and transfers inside yt_coin use BIGINT integer units only.
+ * Taska Coin canonical integer sub-unit engine.
+ * - Fixed maximum supply: 20,000,000 TSK.
+ * - Precision: 1 TSK = 100,000 integer sub-units (BIGINT).
+ * - Smallest unit: 0.00001 TSK.
+ * - Mining rewards are internal TSK units, not cash or a guaranteed redemption value.
  */
 
-export const YT_SUBUNITS_PER_YT = 1000;
-export const YT_MAX_DECIMALS = 3;
-export const YT_MAX_SUPPLY_YT = 100_000_000;
-export const YT_MAX_SUPPLY_UNITS = 100_000_000_000; // 100M * 1000
+export const YT_SUBUNITS_PER_YT = 100000;
+export const YT_MAX_DECIMALS = 5;
+export const YT_MAX_SUPPLY_YT = 20_000_000;
+export const YT_MAX_SUPPLY_UNITS = 2_000_000_000_000; // 20M * 100,000
 
 export const YT_DEFAULT_DAILY_REWARD_UNITS = 500; // 0.5 YT
 export const YT_DEFAULT_AD_CLICK_REWARD_UNITS = 10; // 0.01 YT
@@ -43,44 +43,64 @@ export interface YtTokenomicsAllocationSpec {
 
 export const YT_TOKENOMICS_ALLOCATIONS: YtTokenomicsAllocationSpec[] = [
   {
-    key: 'YT-USER-REWARDS',
-    labelAr: 'مكافآت المستخدمين',
-    allocationYt: 30_000_000,
-    allocationUnits: 30_000_000_000,
+    key: 'TSK-LIQUIDITY',
+    labelAr: 'صندوق السيولة',
+    allocationYt: 6_000_000,
+    allocationUnits: 600_000_000_000,
     percentage: 30,
-    locked: false,
-    independentAccount: false,
-    notesAr: 'مخصص لمكافآت الدخول اليومي، الإعلانات المؤهلة، ومكافآت النشاط',
-  },
-  {
-    key: 'YT-TEAM-VESTING',
-    labelAr: 'حصة الفريق',
-    allocationYt: 10_000_000,
-    allocationUnits: 10_000_000_000,
-    percentage: 10,
     locked: true,
     independentAccount: true,
-    notesAr: 'مقفلة ومجدولة للاستحقاق الزمني ولا تُحسب ضمن المتداول قبل الإفراج والتوزيع',
+    notesAr: 'مخصص لصندوق السيولة ولا يعد مجمع تداول فعلياً قبل إيداع الأصول على الشبكة',
   },
   {
-    key: 'YT-MARKET-LIQUIDITY',
-    labelAr: 'سيولة السوق',
-    allocationYt: 15_000_000,
-    allocationUnits: 15_000_000_000,
-    percentage: 15,
-    locked: false,
-    independentAccount: true,
-    notesAr: 'محفوظة في حساب مستقل لسيولة السوق ولا تعتبر متداولة قبل الاعتماد والتوزيع',
-  },
-  {
-    key: 'YT-GENERAL-CIRCULATION',
-    labelAr: 'التداول والتوزيع العام',
-    allocationYt: 45_000_000,
-    allocationUnits: 45_000_000_000,
+    key: 'TSK-MINING',
+    labelAr: 'التعدين والمكافآت',
+    allocationYt: 9_000_000,
+    allocationUnits: 900_000_000_000,
     percentage: 45,
     locked: false,
+    independentAccount: false,
+    notesAr: 'مكافآت داخلية بعملة TSK فقط دون قيمة نقدية مضمونة',
+  },
+  {
+    key: 'TSK-DEVELOPER',
+    labelAr: 'محفظة المطور',
+    allocationYt: 1_000_000,
+    allocationUnits: 100_000_000_000,
+    percentage: 5,
+    locked: true,
     independentAccount: true,
-    notesAr: 'مخصصة للتداول والتوزيع العام ولا تُحسب إصداراً فعلياً قبل اعتمادها وتوزيعها',
+    notesAr: 'مخصصة لصاحب المشروع بصفته المطور',
+  },
+  {
+    key: 'TSK-OPERATIONS',
+    labelAr: 'الإدارة والتشغيل',
+    allocationYt: 1_000_000,
+    allocationUnits: 100_000_000_000,
+    percentage: 5,
+    locked: true,
+    independentAccount: true,
+    notesAr: 'مخصصة لإدارة وتشغيل المشروع',
+  },
+  {
+    key: 'TSK-REFERRALS',
+    labelAr: 'صندوق الإحالات',
+    allocationYt: 600_000,
+    allocationUnits: 60_000_000_000,
+    percentage: 3,
+    locked: false,
+    independentAccount: false,
+    notesAr: 'مخصص لمكافآت الإحالات',
+  },
+  {
+    key: 'TSK-RESERVE',
+    labelAr: 'الاحتياطي المستقبلي',
+    allocationYt: 2_400_000,
+    allocationUnits: 240_000_000_000,
+    percentage: 12,
+    locked: true,
+    independentAccount: true,
+    notesAr: 'احتياطي للمستقبل والتطوير والطوارئ',
   },
 ];
 
