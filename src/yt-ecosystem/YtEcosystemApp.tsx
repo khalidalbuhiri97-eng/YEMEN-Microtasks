@@ -122,6 +122,8 @@ export const YtEcosystemApp: React.FC<Props> = ({
   const [confirmDeleteAdId, setConfirmDeleteAdId] = useState<string | null>(null);
   const [deletingAdId, setDeletingAdId] = useState<string | null>(null);
   const [togglingAdId, setTogglingAdId] = useState<string | null>(null);
+  const [rewardDrafts, setRewardDrafts] = useState<Record<string, string>>({});
+  const [savingRewardAdId, setSavingRewardAdId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; type: 'info' | 'success' | 'error' } | null>(null);
   const [addressCopied, setAddressCopied] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
@@ -578,6 +580,46 @@ export const YtEcosystemApp: React.FC<Props> = ({
     } finally {
       actionLocksRef.current.delete(lockKey);
       setTogglingAdId(null);
+    }
+  };
+
+  // تحديث مكافأة الإعلان القائم؛ السجل التاريخي للمكافآت السابقة يبقى كما هو.
+  const handleSaveAdReward = async (ad: YtAd) => {
+    const lockKey = `save_ad_reward_${ad.id}`;
+    const amount = Number(rewardDrafts[ad.id] ?? (Number(ad.reward_units) / 100000).toFixed(5));
+    const units = Math.round(amount * 100000);
+    if (!Number.isFinite(amount) || amount <= 0 || Math.abs(amount * 100000 - units) > 1e-7) {
+      notify('أدخل مكافأة صحيحة بخمس خانات عشرية كحد أقصى.', 'error');
+      return;
+    }
+    if (savingRewardAdId || actionLocksRef.current.has(lockKey)) return;
+    actionLocksRef.current.add(lockKey);
+    setSavingRewardAdId(ad.id);
+    try {
+      const result = await api.manageAd({
+        action: 'update',
+        id: ad.id,
+        title: ad.title,
+        ad_type: ad.ad_type,
+        ad_url: ad.ad_url || '',
+        reward_yt: amount,
+        required_seconds: ad.duration_seconds,
+        is_active: ad.is_active,
+        ad_code: ad.ad_code || ''
+      });
+      if (result?.success === false) {
+        notify(result?.message_ar || 'تعذر تحديث مكافأة الإعلان.', 'error');
+        return;
+      }
+      setAds((prev) => prev.map((item) => item.id === ad.id ? { ...item, reward_units: units } : item));
+      setRewardDrafts((prev) => ({ ...prev, [ad.id]: (units / 100000).toFixed(5) }));
+      notify(`تم تحديث مكافأة "${ad.title}" إلى ${(units / 100000).toFixed(5)} TSK. يسري التعديل على الإكمالات الجديدة.`, 'success');
+      scheduleBackgroundRefresh('ads');
+    } catch (e) {
+      notify(msg(e), 'error');
+    } finally {
+      actionLocksRef.current.delete(lockKey);
+      setSavingRewardAdId(null);
     }
   };
 
@@ -1304,13 +1346,71 @@ export const YtEcosystemApp: React.FC<Props> = ({
               <div className="tsk-vip-card rounded-3xl p-5">
                 <h2 className="text-base font-black text-amber-300">اقتصاد وتوزيع Taska Coin</h2>
                 <p className="mt-2 text-xs leading-7 text-slate-300">
-                  لا يوجد سعر ابتدائي أو قيمة نقدية معلنة لعملة TSK. مكافآت التعدين أرصدة داخلية من العملة،
-                  ولا تمثل دولارات أو ريالات ولا تضمن إمكانية البيع أو الاستبدال.
+                  تمتلك Taska Coin اقتصاداً محدد المعالم بإجمالي عرض قدره 20,000,000 TSK، وتوزيعاً معلناً للمكافآت والسيولة والتشغيل والاحتياطي. كل مكافأة تُسجّل في محفظتك وسجل معاملاتك.
                 </p>
                 <p className="mt-2 rounded-2xl border border-amber-500/25 bg-[#060910]/80 p-3 text-xs leading-6 text-amber-100">
-                  يخصص صافي عائد الإعلانات بنسبة 70% لصندوق السيولة و30% للإدارة والتشغيل.
-                  رصيد صندوق السيولة الظاهر هو تخصيص مالي داخلي، وليس مجمع تداول على الشبكة حتى يتم إيداع الأصول فعلياً.
+                  يوجّه النظام 70% من عائدات الإعلانات إلى صندوق السيولة و30% إلى الإدارة والتشغيل. وتُعرض الأرصدة والتخصيصات من بيانات Taska المسجلة مباشرة لتتمكن من متابعة نمو المنظومة.
                 </p>
+              </div>
+
+              <div className="tsk-card rounded-3xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-extrabold text-amber-300">📊 مؤشرات اقتصاد Taska الحية</h2>
+                  <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[9px] font-bold text-emerald-300">من قاعدة البيانات</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-2xl border border-amber-500/20 bg-[#060910]/85 p-3">
+                    <span className="text-[10px] text-slate-400">إجمالي المعروض</span>
+                    <b className="mt-1 block font-mono text-lg text-amber-300" dir="ltr">{Number(metrics?.max_supply_yt || 20000000).toLocaleString('en-US')} TSK</b>
+                  </div>
+                  <div className="rounded-2xl border border-emerald-500/20 bg-[#060910]/85 p-3">
+                    <span className="text-[10px] text-slate-400">إجمالي ما تم تعدينه</span>
+                    <b className="mt-1 block font-mono text-lg text-emerald-300" dir="ltr">{Number(metrics?.total_mined_yt || 0).toLocaleString('en-US', { minimumFractionDigits: 5, maximumFractionDigits: 5 })} TSK</b>
+                  </div>
+                  <div className="rounded-2xl border border-amber-500/20 bg-[#060910]/85 p-3">
+                    <span className="text-[10px] text-slate-400">رصيد صندوق السيولة</span>
+                    <b className="mt-1 block font-mono text-lg text-amber-300" dir="ltr">{usdShort(metrics?.ad_pool_usd || 0)}</b>
+                  </div>
+                  <div className="rounded-2xl border border-slate-700 bg-[#060910]/85 p-3">
+                    <span className="text-[10px] text-slate-400">الإدارة والتشغيل</span>
+                    <b className="mt-1 block font-mono text-lg text-slate-200" dir="ltr">{usdShort(metrics?.admin_revenue_usd || 0)}</b>
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-800 bg-[#060910]/80 p-3">
+                  <div className="mb-2 flex items-center justify-between text-[10px]">
+                    <span className="font-bold text-slate-300">توزيع عائدات الإعلانات</span>
+                    <span className="font-mono text-slate-400" dir="ltr">{usdShort(Number(metrics?.ad_pool_usd || 0) + Number(metrics?.admin_revenue_usd || 0))} إجمالي</span>
+                  </div>
+                  <div className="flex h-3 overflow-hidden rounded-full bg-slate-800">
+                    <div className="h-full bg-gradient-to-l from-emerald-500 to-emerald-300" style={{ width: '70%' }} />
+                    <div className="h-full bg-gradient-to-l from-amber-500 to-yellow-300" style={{ width: '30%' }} />
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
+                    <span className="text-emerald-300">70% · صندوق السيولة</span>
+                    <span className="text-left text-amber-300">30% · الإدارة والتشغيل</span>
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-800 bg-[#060910]/80 p-3">
+                  <div className="mb-1 flex items-center justify-between text-[10px]">
+                    <span className="text-slate-400">رصيد التعدين المتبقي</span>
+                    <b className="font-mono text-amber-300" dir="ltr">{ytc(metrics?.mining_remaining_units || 0)}</b>
+                  </div>
+                  <div className="mb-1 flex items-center justify-between text-[10px]">
+                    <span className="text-slate-400">رصيدك المكتسب في Taska</span>
+                    <b className="font-mono text-emerald-300" dir="ltr">{ytc(totalUserUnits)}</b>
+                  </div>
+                  <p className="text-[9px] leading-5 text-slate-500">تُحدّث هذه المؤشرات من سجلات المنظومة عند تسجيل مكافآت أو إيرادات جديدة.</p>
+                </div>
+              </div>
+
+              <div className="tsk-card rounded-3xl p-4 space-y-3">
+                <h2 className="text-xs font-extrabold text-amber-300">🧭 خارطة إطلاق Taska Coin</h2>
+                <div className="space-y-2 text-[11px]">
+                  <div className="flex items-center gap-2 rounded-xl bg-[#060910]/80 p-3"><span className="text-emerald-400">✓</span><div><b className="text-slate-100">تأسيس اقتصاد العملة</b><p className="mt-0.5 text-slate-400">تحديد العرض والتوزيع وآلية مكافآت التعدين</p></div></div>
+                  <div className="flex items-center gap-2 rounded-xl bg-[#060910]/80 p-3"><span className="text-amber-300">02</span><div><b className="text-slate-100">تجهيز العقد الذكي</b><p className="mt-0.5 text-slate-400">إعداد عقد TSK على BNB Smart Chain ومراجعته</p></div></div>
+                  <div className="flex items-center gap-2 rounded-xl bg-[#060910]/80 p-3"><span className="text-amber-300">03</span><div><b className="text-slate-100">تأسيس مجمع السيولة</b><p className="mt-0.5 text-slate-400">تجهيز السيولة وربطها بمنصة PancakeSwap</p></div></div>
+                  <div className="flex items-center gap-2 rounded-xl bg-[#060910]/80 p-3"><span className="text-amber-300">04</span><div><b className="text-slate-100">إطلاق التداول</b><p className="mt-0.5 text-slate-400">بعد إكمال المراجعة الفنية وإجراءات الإطلاق</p></div></div>
+                </div>
               </div>
 
               <div className="tsk-card rounded-3xl p-4">
@@ -1744,6 +1844,8 @@ export const YtEcosystemApp: React.FC<Props> = ({
                           const isConfirmingDelete = confirmDeleteAdId === a.id;
                           const isDeleting = deletingAdId === a.id;
                           const isToggling = togglingAdId === a.id;
+                          const isSavingReward = savingRewardAdId === a.id;
+                          const rewardValue = rewardDrafts[a.id] ?? (Number(a.reward_units) / 100000).toFixed(5);
                           return (
                             <div
                               key={a.id}
@@ -1764,6 +1866,27 @@ export const YtEcosystemApp: React.FC<Props> = ({
                                   </span>
                                 </div>
                                 <p className="mt-1 truncate text-xs font-bold text-slate-100">{a.title}</p>
+                                <div className="mt-2 flex items-center gap-2">
+                                  <label className="shrink-0 text-[10px] text-slate-400">المكافأة الجديدة</label>
+                                  <input
+                                    type="number"
+                                    min="0.00001"
+                                    step="0.00001"
+                                    inputMode="decimal"
+                                    aria-label={`مكافأة إعلان ${a.title}`}
+                                    value={rewardValue}
+                                    onChange={(e) => setRewardDrafts((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                                    className="w-28 rounded-lg border border-slate-700 bg-[#0B1220] px-2 py-1.5 font-mono text-[11px] font-bold text-emerald-300 outline-none focus:border-amber-400"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={isSavingReward || isDeleting || isToggling}
+                                    onClick={() => void handleSaveAdReward(a)}
+                                    className="rounded-lg border border-amber-500/35 bg-amber-500/15 px-2.5 py-1.5 text-[10px] font-extrabold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+                                  >
+                                    {isSavingReward ? 'حفظ...' : 'حفظ المكافأة'}
+                                  </button>
+                                </div>
                               </div>
                               <div className="flex shrink-0 items-center gap-1.5">
                                 {isConfirmingDelete ? (
