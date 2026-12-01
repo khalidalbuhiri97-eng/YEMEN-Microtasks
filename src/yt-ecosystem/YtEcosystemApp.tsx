@@ -1871,14 +1871,14 @@ export const YtEcosystemApp: React.FC<Props> = ({
                           scope: 'revenue',
                           onSuccess: (res) => {
                             if (res && typeof res.pool_70 === 'number') {
-                              const nextPool = Number(res.pool_70);
-                              const nextAdmin = Number(res.admin_30 ?? nextPool * (30 / 70));
+                              const poolAdded = Number(res.pool_70_added ?? res.pool_70 ?? 0);
+                              const operationsAdded = Number(res.operations_30_added ?? res.admin_30 ?? 0);
                               setMetrics((prev) =>
                                 prev
                                   ? {
                                       ...prev,
-                                      ad_pool_usd: nextPool,
-                                      admin_revenue_usd: nextAdmin,
+                                      ad_pool_usd: Number(res.pool_total_usd ?? (Number(prev.ad_pool_usd || 0) + poolAdded)),
+                                      admin_revenue_usd: Number(res.operations_total_usd ?? (Number(prev.admin_revenue_usd || 0) + operationsAdded)),
                                       price_usd_per_yt: null,
                                       price_yer_per_yt: null
                                     }
