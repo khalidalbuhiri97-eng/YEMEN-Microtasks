@@ -185,11 +185,18 @@ ALTER TABLE public.yt_liquidity_engine
   ADD CONSTRAINT yt_liquidity_engine_referral_remaining_units_check
     CHECK (referral_remaining_units >= 0 AND referral_remaining_units <= 60000000000);
 
+ALTER TABLE public.yt_system_settings
+  DROP CONSTRAINT IF EXISTS yt_system_settings_max_supply_units_check;
+
 UPDATE public.yt_system_settings
 SET max_supply_units = 2000000000000,
     precision_factor = 100000,
     updated_at = now()
 WHERE singleton = true;
+
+ALTER TABLE public.yt_system_settings
+  ADD CONSTRAINT yt_system_settings_max_supply_units_check
+  CHECK (max_supply_units = 2000000000000);
 
 -- 6) Keep the developer allocation mapped to the configured developer/admin account.
 --    The mapping is private and does not expose the admin user ID through the public API.
