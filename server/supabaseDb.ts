@@ -4719,6 +4719,7 @@ export const supabaseDb = {
       maintenanceMode: false,
       contactPhone: '+967 739 701 293',
       contactEmail: 'khalidalbuhiri@gmail.com',
+      notificationSound: 'soft_chime',
       updatedAt: new Date().toISOString(),
     };
 
@@ -4785,6 +4786,9 @@ export const supabaseDb = {
         maintenanceMode: Boolean(map.get('maintenance_mode')),
         contactPhone: String(map.get('contact_phone') || defaultSettings.contactPhone),
         contactEmail: String(map.get('contact_email') || defaultSettings.contactEmail),
+        notificationSound: ['soft_chime', 'classic_chime', 'bright_ping'].includes(String(map.get('notification_sound') || ''))
+          ? String(map.get('notification_sound')) as 'soft_chime' | 'classic_chime' | 'bright_ping'
+          : defaultSettings.notificationSound,
         updatedAt: latestUpdate,
       };
     } catch {
@@ -4839,6 +4843,7 @@ export const supabaseDb = {
         ['maintenance_mode', payload.maintenanceMode],
         ['contact_phone', payload.contactPhone],
         ['contact_email', payload.contactEmail],
+        ['notification_sound', payload.notificationSound],
       ];
 
       for (const [key, val] of pairs) {
