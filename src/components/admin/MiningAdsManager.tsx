@@ -713,12 +713,41 @@ export const MiningAdsManager: React.FC<MiningAdsManagerProps> = ({
     }));
   };
 
+  const handleVastUrlChange = (rawValue: string) => {
+    const value = rawValue.trim();
+    setTplForm((prev) => ({
+      ...prev,
+      vastUrl: value,
+      ...(!value || ['video_player', 'vast_url'].includes(prev.templateType)
+        ? {}
+        : { templateType: 'vast_url' as MiningAdTemplateType, adFormat: 'instream_video' as MiningAdFormat }),
+    }));
+  };
+
   const handleSaveTemplate = async (e: React.FormEvent) => {
     e.preventDefault();
     setTplError('');
 
     if (!tplForm.title.trim()) {
       setTplError('يرجى إدخال عنوان القالب الإعلاني.');
+      return;
+    }
+
+    const validateMediaInput = (raw: string) => {
+      if (!raw.trim()) return true;
+      try {
+        const parsed = new URL(raw.trim());
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      } catch {
+        return false;
+      }
+    };
+    if (!validateMediaInput(tplForm.mediaUrl)) {
+      setTplError('رابط الفيديو المباشر غير صالح. أدخل رابط HTTP أو HTTPS مباشر لملف MP4/WebM أو رابط فيديو مدعوم.');
+      return;
+    }
+    if (!validateMediaInput(tplForm.vastUrl)) {
+      setTplError('رابط VAST غير صالح. تأكد من إدخال رابط HTTP أو HTTPS كامل.');
       return;
     }
 
@@ -2348,7 +2377,7 @@ export const MiningAdsManager: React.FC<MiningAdsManagerProps> = ({
                     autoComplete="off"
                     placeholder="https://s.magsrv.com/v1/vast.php?idz=..."
                     value={tplForm.vastUrl}
-                    onChange={(e) => setTplForm({ ...tplForm, vastUrl: e.target.value })}
+                    onChange={(e) => handleVastUrlChange(e.target.value)}
                     className={`w-full min-w-0 rounded-xl px-3 py-2 font-mono text-[11px] focus:outline-none ${inputSurface}`}
                   />
                   <p className="mt-1 text-[10px] leading-relaxed text-gray-400">
