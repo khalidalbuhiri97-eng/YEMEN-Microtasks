@@ -45,8 +45,6 @@ const loadSdk = (): Promise<void> => {
 
     const finish = () => {
       if (settled) return;
-      settled = true;
-      window.clearTimeout(timeoutId);
       if (window.google?.ima) {
         settled = true;
         window.clearTimeout(timeoutId);
