@@ -291,8 +291,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await clearUserUiCache();
       showToast(res.message || 'تم إنشاء الحساب بنجاح. أدخل رمز التحقق المرسل إلى بريدك الإلكتروني.', 'info');
       if (typeof window !== 'undefined') {
-        const verificationEmail = String(payload?.email || '').trim().toLowerCase();
-        window.location.assign(`/verify-email${verificationEmail ? `?email=${encodeURIComponent(verificationEmail)}` : ''}`);
+        const verificationEmail = String(res?.user?.email || payload?.email || '').trim().toLowerCase();
+        if (!verificationEmail) {
+          showToast('تم إنشاء الحساب، لكن تعذر تحديد البريد الإلكتروني لفتح صفحة التحقق. أعد المحاولة أو تواصل مع الدعم.', 'error');
+          return;
+        }
+        try {
+          window.sessionStorage.setItem('yemen_task_pending_verification_email', verificationEmail);
+        } catch {
+          // The email is also carried in the verification URL.
+        }
+        window.location.assign(`/verify-email?email=${encodeURIComponent(verificationEmail)}`);
       }
     }
   };
