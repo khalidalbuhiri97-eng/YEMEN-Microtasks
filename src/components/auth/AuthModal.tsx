@@ -125,6 +125,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
       const msg = err?.message || 'فشلت العملية، يرجى التأكد من البيانات المدخلة.';
       const isEmailUnverified =
         msg.includes('تأكيد بريدك') ||
+        msg.includes('غير مؤكد') ||
         msg.toLowerCase().includes('email not confirmed') ||
         msg.toLowerCase().includes('not confirmed');
       if (isEmailUnverified && mode === 'login' && identifier.includes('@')) {
