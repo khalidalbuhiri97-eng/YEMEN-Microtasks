@@ -208,9 +208,12 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
             clearRequestTimer();
             setStatus('playing');
           });
-          player.on('adserror', () => {
-            const message = 'لم تتمكن شبكة الإعلان من توفير فيديو قابل للتشغيل.';
-            failPlayback(String(message));
+          player.on('adslog', (event: any) => {
+            const adError = event?.data?.AdError;
+            if (adError) {
+              const message = adError?.getMessage?.() || adError?.message || 'لم تتمكن شبكة الإعلان من توفير فيديو قابل للتشغيل.';
+              failPlayback(String(message));
+            }
           });
         } catch (error: any) {
           setSdkError(error?.message || 'تعذر تهيئة إضافة Video.js للإعلانات.');
