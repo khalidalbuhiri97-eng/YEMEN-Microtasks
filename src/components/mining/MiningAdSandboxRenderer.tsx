@@ -1406,6 +1406,7 @@ export const MiningAdTemplateCard: React.FC<{
             isPreview={isPreview}
             onEmitVastEvent={handleEmitVastEvent}
             onEnsureTrackingStarted={async () => Boolean(await startOrGetTrackingSession())}
+            onCompleteTracking={handleCompleteTracking}
           />
         )
       ) : (
