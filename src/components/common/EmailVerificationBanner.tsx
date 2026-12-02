@@ -44,7 +44,7 @@ export const EmailVerificationBanner: React.FC<EmailVerificationBannerProps> = (
       );
       setCooldownSec(60);
     } catch (err: any) {
-      showToast(err?.message || 'تعذر إعادة إرسال رابط التفعيل حالياً.', 'error');
+      showToast(err?.message || 'تعذر إعادة إرسال رمز التحقق حالياً.', 'error');
     } finally {
       setIsSending(false);
     }
