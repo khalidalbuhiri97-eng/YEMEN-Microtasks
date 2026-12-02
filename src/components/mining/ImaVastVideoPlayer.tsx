@@ -206,7 +206,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
             const adError = event?.data?.AdError;
             if (adError) {
               const message = adError?.getMessage?.() || adError?.message || 'لم تتمكن شبكة الإعلان من توفير فيديو قابل للتشغيل.';
-              failPlayback(String(message));
+              reportPlaybackFailure(String(message));
             }
           });
         } catch (error: any) {
@@ -229,6 +229,19 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
           if (!disposed) {
             setSdkError(error?.message || 'تعذر تحميل مكتبة تشغيل الإعلانات.');
             setStatus(fallbackVideoUrl ? 'fallback' : 'error');
+            // Keep the non-rewarded MP4 fallback playable even if the IMA SDK is blocked.
+            if (fallbackVideoUrl && !playerRef.current && videoElementRef.current) {
+              const fallbackPlayer = videojs(videoElementRef.current, {
+                controls: true,
+                autoplay: false,
+                preload: 'metadata',
+                responsive: true,
+                fluid: true,
+                playsinline: true,
+              });
+              playerRef.current = fallbackPlayer;
+              fallbackPlayer.src({ src: fallbackVideoUrl, type: 'video/mp4' });
+            }
           }
         });
     } else {
@@ -279,7 +292,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
 
     try {
       // This is an ad-only slot: no content video is passed to IMA.
-      player.ima.setContentWithAdTag(null, vastUrl, false);
+      player.ima.setContentWithAdTag(null, vastUrl);
       player.ima.requestAds();
       requestTimerRef.current = window.setTimeout(() => {
         if (!startedRef.current) {
