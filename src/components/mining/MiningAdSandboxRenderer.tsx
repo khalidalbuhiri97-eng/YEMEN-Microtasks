@@ -451,9 +451,18 @@ const TrackedVastVideoBox: React.FC<{
       })
       .catch((err) => {
         if (cancelled) return;
-        setVastError(`تعذر جلب ملف VAST: ${String(err?.message || 'الرابط غير متاح')}`);
+        const reason = String(err?.message || 'fetch_failed');
+        // Keep the configured direct MP4 fallback playable when the VAST endpoint,
+        // proxy, or XML response is temporarily unavailable.
+        if (videoSrc) {
+          setResolvedMediaUrl(videoSrc);
+          setNonLinearImageUrl(null);
+          setVastError(null);
+        } else {
+          setVastError(`تعذر جلب ملف VAST: ${reason}`);
+        }
         if (!isPreview) {
-          void onEmitVastEvent('vast_error', { reason: String(err?.message || 'fetch_failed') });
+          void onEmitVastEvent('vast_error', { reason, fallbackMediaAvailable: Boolean(videoSrc) });
         }
       })
       .finally(() => {
