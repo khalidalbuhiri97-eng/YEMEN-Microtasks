@@ -114,6 +114,40 @@ function ExoClickVideoPageDisplayAd() {
   );
 }
 
+const EXOCLICK_INLINE_VIDEO_ZONE_ID = '6118658';
+
+function ExoClickVideoInlineAd() {
+  useEffect(() => {
+    const scriptSrc = 'https://a.magsrv.com/ad-provider.js';
+    let script = document.querySelector<HTMLScriptElement>(`script[src="${scriptSrc}"]`);
+    if (!script) {
+      script = document.createElement('script');
+      script.async = true;
+      script.type = 'application/javascript';
+      script.src = scriptSrc;
+      document.head.appendChild(script);
+    }
+
+    const providerWindow = window as typeof window & {
+      AdProvider?: Array<{ serve: Record<string, never> }>;
+    };
+    providerWindow.AdProvider = providerWindow.AdProvider || [];
+    providerWindow.AdProvider.push({ serve: {} });
+  }, []);
+
+  return (
+    <section className="rounded-2xl border border-white/10 bg-[#131822] p-3 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-xs font-black text-white">إعلان بين مهام الفيديو</h3>
+        <span className="text-[10px] rounded-full bg-white/10 px-2 py-1 text-gray-400">ExoClick</span>
+      </div>
+      <div className="min-h-[100px] flex items-center justify-center overflow-hidden">
+        <ins className="eas6a97888e31" data-zoneid={EXOCLICK_INLINE_VIDEO_ZONE_ID} />
+      </div>
+    </section>
+  );
+}
+
 export type MiningCenterSubPageId =
   | 'mining_tasks'
   | 'banner_ads'
@@ -988,6 +1022,7 @@ export const MiningAdsCenterSubPages: React.FC<MiningAdsCenterSubPagesProps> = (
             onStartVerifiedSession={handleStartVerifiedSession}
             startingSessionKey={startingKey}
           />
+          <ExoClickVideoInlineAd />
           <MiningAdSlot
             placementKey="mining_video_mid"
             placements={placements}
