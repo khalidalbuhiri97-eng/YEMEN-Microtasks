@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PlatformLargeAd, PlatformSmallAd } from '../components/ads/PlatformAdPlacements.tsx';
+import TaskaRewardedVideoPlayer from './TaskaRewardedVideoPlayer.tsx';
 import {
   ArrowDownToLine,
   BarChart3,
@@ -164,6 +165,8 @@ export const YtEcosystemApp: React.FC<Props> = ({
     activeSeconds: number;
     adUrl: string | null;
     adCode: string | null;
+    adType: YtAd['ad_type'];
+    playbackCompleted: boolean;
   } | null>(null);
 
   const [liquidationToken, setLiquidationToken] = useState('');
@@ -468,9 +471,9 @@ export const YtEcosystemApp: React.FC<Props> = ({
     actionLocksRef.current.add(lockKey);
     setStartingAdId(ad.id);
 
-    // فتح الرابط فوراً في نافذة جديدة لتجنب حظر النوافذ المنبثقة في المتصفح
+    // الروابط الذكية تفتح خارجياً؛ الفيديو يبقى داخل التطبيق.
     let openedWindow: Window | null = null;
-    if (ad.ad_url && ad.ad_url.startsWith('http')) {
+    if (ad.ad_type !== 'video' && ad.ad_url && ad.ad_url.startsWith('http')) {
       openedWindow = window.open(ad.ad_url, '_blank', 'noopener,noreferrer');
     }
 
@@ -481,7 +484,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
         notify('تعذر بدء جلسة الإعلان.', 'error');
         return;
       }
-      if (!openedWindow && result.ad_url) {
+      if (ad.ad_type !== 'video' && !openedWindow && result.ad_url) {
         window.open(result.ad_url, '_blank', 'noopener,noreferrer');
       }
       const now = Date.now();
@@ -495,7 +498,9 @@ export const YtEcosystemApp: React.FC<Props> = ({
         requiredSeconds: Number(result.required_seconds || ad.duration_seconds || 10),
         activeSeconds: 0,
         adUrl: result.ad_url,
-        adCode: result.ad_code
+        adCode: result.ad_code,
+        adType: ad.ad_type,
+        playbackCompleted: false
       });
       if (purpose === 'liquidation') setLiquidationToken('');
       notify('بدأت جلسة الإعلان. يرجى إبقاء التطبيق مفتوحاً ونشطاً حتى يتم تأكيد الزيارة.', 'info');
@@ -1060,7 +1065,16 @@ export const YtEcosystemApp: React.FC<Props> = ({
                       : 'يُحتسب النشاط أثناء بقاء التطبيق ظاهراً وفي المقدمة فقط، ويتوقف عند مغادرته أو فقدان التركيز.'}
                   </p>
 
-                  {session.adCode && (
+                  {session.adType === 'video' ? (
+                    <TaskaRewardedVideoPlayer
+                      adUrl={session.adUrl}
+                      adCode={session.adCode}
+                      title={session.adTitle}
+                      onStarted={() => notify('بدأ تشغيل الفيديو. أبقِ التطبيق مفتوحاً حتى اكتمال المشاهدة.', 'info')}
+                      onCompleted={() => setSession((current) => current?.token === session.token ? { ...current, playbackCompleted: true } : current)}
+                      onError={(message) => notify(message, 'error')}
+                    />
+                  ) : session.adCode ? (
                     <iframe
                       title="Taska Coin rewarded ad"
                       sandbox="allow-scripts allow-forms"
@@ -1071,7 +1085,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
                   )}
 
                   <div className="mt-3 flex gap-2">
-                    {session.adUrl && (
+                    {session.adType !== 'video' && session.adUrl && (
                       <a
                         href={session.adUrl}
                         target="_blank"
@@ -1082,7 +1096,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
                       </a>
                     )}
                     <button
-                      disabled={busy || !sessionReady}
+                      disabled={busy || !sessionReady || (session.adType === 'video' && !session.playbackCompleted)}
                       onClick={verifyAd}
                       className="tsk-gold-btn flex-1 rounded-xl py-2.5 text-xs"
                     >
@@ -1090,7 +1104,9 @@ export const YtEcosystemApp: React.FC<Props> = ({
                         ? session.purpose === 'liquidation'
                           ? 'تأكيد إعلان التسييل ✓'
                           : 'استلام المكافأة الآن ✓'
-                        : 'جارٍ تأكيد الزيارة...'}
+                        : session.adType === 'video' && !session.playbackCompleted
+                          ? 'أكمل مشاهدة الفيديو أولاً'
+                          : 'جارٍ تأكيد الزيارة...'}
                     </button>
                   </div>
                 </div>
