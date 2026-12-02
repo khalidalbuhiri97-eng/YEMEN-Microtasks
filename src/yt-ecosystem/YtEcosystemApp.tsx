@@ -1100,12 +1100,12 @@ export const YtEcosystemApp: React.FC<Props> = ({
                       onClick={verifyAd}
                       className="tsk-gold-btn flex-1 rounded-xl py-2.5 text-xs"
                     >
-                      {sessionReady
-                        ? session.purpose === 'liquidation'
-                          ? 'تأكيد إعلان التسييل ✓'
-                          : 'استلام المكافأة الآن ✓'
-                        : session.adType === 'video' && !session.playbackCompleted
-                          ? 'أكمل مشاهدة الفيديو أولاً'
+                      {session.adType === 'video' && !session.playbackCompleted
+                        ? 'أكمل مشاهدة الفيديو أولاً'
+                        : sessionReady
+                          ? session.purpose === 'liquidation'
+                            ? 'تأكيد إعلان التسييل ✓'
+                            : 'استلام المكافأة الآن ✓'
                           : 'جارٍ تأكيد الزيارة...'}
                     </button>
                   </div>
