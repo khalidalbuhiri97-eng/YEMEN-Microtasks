@@ -673,6 +673,46 @@ export const MiningAdsManager: React.FC<MiningAdsManagerProps> = ({
     updatedAt: new Date().toISOString(),
   });
 
+  const handleMediaUrlChange = (rawValue: string) => {
+    const value = rawValue.trim();
+    if (!value) {
+      setTplForm((prev) => ({ ...prev, mediaUrl: '' }));
+      return;
+    }
+
+    let parsedUrl: URL | null = null;
+    try {
+      parsedUrl = new URL(value);
+    } catch {
+      // Keep the user's draft visible; validation is shown when saving.
+    }
+
+    const looksLikeVast =
+      Boolean(parsedUrl) &&
+      (/vast/i.test(parsedUrl!.pathname) ||
+        /\.xml$/i.test(parsedUrl!.pathname) ||
+        parsedUrl!.searchParams.has('idz') && /magsrv\.com$/i.test(parsedUrl!.hostname));
+
+    if (looksLikeVast) {
+      setTplForm((prev) => ({
+        ...prev,
+        mediaUrl: '',
+        vastUrl: value,
+        templateType: 'vast_url',
+        adFormat: prev.adFormat === 'instream_video' ? prev.adFormat : 'instream_video',
+      }));
+      return;
+    }
+
+    setTplForm((prev) => ({
+      ...prev,
+      mediaUrl: value,
+      ...(!['video_player', 'vast_url'].includes(prev.templateType)
+        ? { templateType: 'video_player' as MiningAdTemplateType, adFormat: 'outstream_video' as MiningAdFormat }
+        : {}),
+    }));
+  };
+
   const handleSaveTemplate = async (e: React.FormEvent) => {
     e.preventDefault();
     setTplError('');
@@ -2281,27 +2321,39 @@ export const MiningAdsManager: React.FC<MiningAdsManagerProps> = ({
                 </div>
 
                 <div>
-                  <label className="font-bold block mb-1">رابط الصورة أو الفيديو المباشر (HTTPS)</label>
+                  <label className="font-bold block mb-1">رابط ملف الفيديو المباشر (MP4 / WebM)</label>
                   <input
-                    type="url"
+                    type="text"
+                    inputMode="url"
                     dir="ltr"
-                    placeholder="https://.../banner.webp أو .mp4"
+                    spellCheck={false}
+                    autoComplete="off"
+                    placeholder="https://example.com/video.mp4"
                     value={tplForm.mediaUrl}
-                    onChange={(e) => setTplForm({ ...tplForm, mediaUrl: e.target.value })}
-                    className={`w-full rounded-xl px-3 py-2 font-mono focus:outline-none ${inputSurface}`}
+                    onChange={(e) => handleMediaUrlChange(e.target.value)}
+                    className={`w-full min-w-0 rounded-xl px-3 py-2 font-mono text-[11px] focus:outline-none ${inputSurface}`}
                   />
+                  <p className="mt-1 text-[10px] leading-relaxed text-gray-400">
+                    عند حفظ الرابط يُمرّر مباشرة إلى مشغل الفيديو في المساحة المحددة. روابط YouTube/Vimeo تُعرض داخل إطار، وMP4/WebM داخل مشغل الفيديو.
+                  </p>
                 </div>
 
                 <div>
-                  <label className="font-bold block mb-1">رابط VAST XML (لإعلانات الفيديو)</label>
+                  <label className="font-bold block mb-1">رابط VAST XML (اختياري)</label>
                   <input
-                    type="url"
+                    type="text"
+                    inputMode="url"
                     dir="ltr"
-                    placeholder="https://.../vast.xml"
+                    spellCheck={false}
+                    autoComplete="off"
+                    placeholder="https://s.magsrv.com/v1/vast.php?idz=..."
                     value={tplForm.vastUrl}
                     onChange={(e) => setTplForm({ ...tplForm, vastUrl: e.target.value })}
-                    className={`w-full rounded-xl px-3 py-2 font-mono focus:outline-none ${inputSurface}`}
+                    className={`w-full min-w-0 rounded-xl px-3 py-2 font-mono text-[11px] focus:outline-none ${inputSurface}`}
                   />
+                  <p className="mt-1 text-[10px] leading-relaxed text-gray-400">
+                    هذا رابط XML لجلب الإعلان وتتبع أحداثه، وليس رابط تشغيل داخل عنصر الفيديو. إذا أدخلته في حقل الفيديو فسيُنقل تلقائياً إلى هنا.
+                  </p>
                 </div>
               </div>
 
