@@ -89,7 +89,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
   const adsManagerRef = useRef<any>(null);
   const requestTimerRef = useRef<number | null>(null);
   const startedRef = useRef(false);
-  const sessionReadyRef = useRef(false);
+  const displayInitializedRef = useRef(false);
   const sentEventsRef = useRef<Set<string>>(new Set());
   const callbacksRef = useRef({ onEmitVastEvent, onEnsureTrackingStarted, onCompleteTracking });
   const [sdkReady, setSdkReady] = useState(false);
@@ -199,6 +199,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
         loader = new ima.AdsLoader(displayContainer);
         displayContainerRef.current = displayContainer;
         adsLoaderRef.current = loader;
+        displayInitializedRef.current = false;
         loader.addEventListener(ima.AdsManagerLoadedEvent.Type.ADS_MANAGER_LOADED, onManagerLoaded);
         loader.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, onLoaderError);
         setSdkReady(true);
@@ -220,6 +221,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
       adsManagerRef.current = null;
       adsLoaderRef.current = null;
       displayContainerRef.current = null;
+      displayInitializedRef.current = false;
     };
   }, [vastUrl, fallbackVideoUrl, maxHeight, maxWidth, isPreview]);
 
@@ -231,13 +233,15 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
     setErrorMessage('');
     setFallbackVisible(false);
     startedRef.current = false;
-    sessionReadyRef.current = false;
     sentEventsRef.current = new Set();
 
     // IMA requires initialize() to run directly from the user's tap on mobile.
     // Do this before awaiting the server-side tracking request.
     try {
-      displayContainerRef.current.initialize();
+      if (!displayInitializedRef.current) {
+        displayContainerRef.current.initialize();
+        displayInitializedRef.current = true;
+      }
     } catch (error: any) {
       setErrorMessage(error?.message || 'تعذر تهيئة مساحة عرض الإعلان.');
       setStatus(fallbackVideoUrl ? 'fallback' : 'error');
@@ -252,9 +256,6 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
         setErrorMessage('تعذر بدء جلسة التحقق. أعد المحاولة بعد تسجيل الدخول.');
         return;
       }
-      sessionReadyRef.current = true;
-    } else {
-      sessionReadyRef.current = true;
     }
 
     try {
@@ -337,7 +338,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
                   {status === 'fallback' ? 'إعادة طلب إعلان من الشبكة' : 'تشغيل الإعلان'}
                 </button>
                 {sdkError && <span className="text-xs text-rose-300">{sdkError}</span>}
-                {status === 'error' && errorMessage && <span className="text-xs text-rose-300">{errorMessage}</span>}
+                {(status === 'error' || status === 'fallback') && errorMessage && <span className="text-xs text-rose-300">{errorMessage}</span>}
                 {status === 'fallback' && fallbackVideoUrl && (
                   <button
                     type="button"
