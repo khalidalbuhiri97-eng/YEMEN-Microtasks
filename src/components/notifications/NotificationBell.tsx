@@ -278,7 +278,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
       if (hasHydratedRef.current) {
         const hasNewUnread = list.some((n) => !n.isRead && !knownIdsRef.current.has(n.id));
         if (hasNewUnread && !isSoundMuted) {
-          playSubtleNotificationChime();
+          playNotificationSound(notificationSound);
         }
       }
 
