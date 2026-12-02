@@ -118,25 +118,25 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
     await callbacksRef.current.onEmitVastEvent(eventName);
   };
 
+  const reportPlaybackFailure = (message: string) => {
+    clearRequestTimer();
+    setErrorMessage(message);
+    setStatus(fallbackVideoUrl ? 'fallback' : 'error');
+    void emitOnce('vast_error').catch(() => {});
+    const activePlayer = playerRef.current;
+    if (activePlayer && fallbackVideoUrl) {
+      try {
+        activePlayer.controls(true);
+        activePlayer.src({ src: fallbackVideoUrl, type: 'video/mp4' });
+      } catch {
+        // Keep the error state visible if the fallback cannot be initialized.
+      }
+    }
+  };
+
   useEffect(() => {
     let disposed = false;
     let player: any = null;
-
-    const failPlayback = (message: string) => {
-      if (disposed) return;
-      clearRequestTimer();
-      setErrorMessage(message);
-      setStatus(fallbackVideoUrl ? 'fallback' : 'error');
-      void emitOnce('vast_error').catch(() => {});
-      if (player && fallbackVideoUrl) {
-        try {
-          player.controls(true);
-          player.src({ src: fallbackVideoUrl, type: 'video/mp4' });
-        } catch {
-          // Keep the error state visible if the fallback cannot be initialized.
-        }
-      }
-    };
 
     const initializePlayer = () => {
       if (disposed || !videoElementRef.current || playerRef.current) return;
@@ -170,38 +170,32 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
             },
           });
 
-          player.on('ads-manager', (event: any) => {
-            const manager = event?.adsManager;
-            const ima = window.google?.ima;
-            if (!manager || !ima) return;
+          const ima = window.google?.ima;
+          if (!ima) throw new Error('Google IMA SDK is not available.');
 
-            manager.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, (adError: any) => {
-              const message = adError?.getError?.()?.getMessage?.() || 'تعذر تشغيل إعلان VAST.';
-              failPlayback(String(message));
-            });
-            manager.addEventListener(ima.AdEvent.Type.IMPRESSION, () => void emitOnce('vast_impression'));
-            manager.addEventListener(ima.AdEvent.Type.STARTED, () => {
-              startedRef.current = true;
-              clearRequestTimer();
-              setStatus('playing');
-              void emitOnce('vast_start');
-            });
-            manager.addEventListener(ima.AdEvent.Type.FIRST_QUARTILE, () => void emitOnce('vast_firstQuartile'));
-            manager.addEventListener(ima.AdEvent.Type.MIDPOINT, () => void emitOnce('vast_midpoint'));
-            manager.addEventListener(ima.AdEvent.Type.THIRD_QUARTILE, () => void emitOnce('vast_thirdQuartile'));
-            manager.addEventListener(ima.AdEvent.Type.COMPLETE, () => {
-              clearRequestTimer();
-              void (async () => {
-                await emitOnce('vast_complete');
-                if (!isPreview) await callbacksRef.current.onCompleteTracking();
-                setStatus('complete');
-              })().catch((error: any) => {
-                setErrorMessage(error?.message || 'تعذر تأكيد إكمال مشاهدة الإعلان.');
-                setStatus('error');
-              });
-            });
-            manager.addEventListener(ima.AdEvent.Type.CLICK, () => void emitOnce('vast_clickThrough'));
+          // videojs-ima exposes IMA AdEvents through player.ima.addEventListener().
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.IMPRESSION, () => void emitOnce('vast_impression'));
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.STARTED, () => {
+            startedRef.current = true;
+            clearRequestTimer();
+            setStatus('playing');
+            void emitOnce('vast_start');
           });
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.FIRST_QUARTILE, () => void emitOnce('vast_firstQuartile'));
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.MIDPOINT, () => void emitOnce('vast_midpoint'));
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.THIRD_QUARTILE, () => void emitOnce('vast_thirdQuartile'));
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.COMPLETE, () => {
+            clearRequestTimer();
+            void (async () => {
+              await emitOnce('vast_complete');
+              if (!isPreview) await callbacksRef.current.onCompleteTracking();
+              setStatus('complete');
+            })().catch((error: any) => {
+              setErrorMessage(error?.message || 'تعذر تأكيد إكمال مشاهدة الإعلان.');
+              setStatus('error');
+            });
+          });
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.CLICK, () => void emitOnce('vast_clickThrough'));
 
           player.on('ads-ad-started', () => {
             startedRef.current = true;
@@ -289,11 +283,11 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
       player.ima.requestAds();
       requestTimerRef.current = window.setTimeout(() => {
         if (!startedRef.current) {
-          failPlayback('لم يصل إعلان من الشبكة خلال المهلة المحددة.');
+          reportPlaybackFailure('لم يصل إعلان من الشبكة خلال المهلة المحددة.');
         }
       }, 20000);
     } catch (error: any) {
-      failPlayback(error?.message || 'تعذر إرسال طلب الإعلان إلى الشبكة.');
+      reportPlaybackFailure(error?.message || 'تعذر إرسال طلب الإعلان إلى الشبكة.');
     }
   };
 
