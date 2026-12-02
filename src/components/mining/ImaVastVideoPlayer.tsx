@@ -327,10 +327,15 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
     }
 
     try {
-      // This is an ad-only slot: no content video is passed to IMA.
-      const adTagUrl = getImaAdTagUrl(vastUrl);
-      player.ima.setContentWithAdTag(null, adTagUrl);
-      player.ima.requestAds();
+      // The IMA plugin was initialized with this adTagUrl when the player
+      // was created. Do not call setContentWithAdTag(null, ... ) here: that
+      // resets the plugin's internal ad state on some videojs-ima versions,
+      // leaving requestAds backed by a null AdsLoader.
+      const imaApi = player.ima;
+      if (!imaApi || typeof imaApi.requestAds !== 'function') {
+        throw new Error('تعذر تهيئة محمّل إعلانات IMA. أعد تحميل الصفحة ثم حاول مجدداً.');
+      }
+      imaApi.requestAds();
       requestTimerRef.current = window.setTimeout(() => {
         if (!startedRef.current) {
           reportPlaybackFailure('لم يصل إعلان من الشبكة خلال المهلة المحددة.');
