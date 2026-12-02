@@ -459,6 +459,16 @@ export function createYtCoinService(client: typeof supabase, syncAuth?: () => Pr
     };
   };
 
+  const heartbeatAd = async (sessionToken: string, isActive: boolean) => {
+    await ensureAuth();
+    const { data, error } = await client.rpc('yt_heartbeat_link_session', {
+      p_session_token: String(sessionToken || '').trim(),
+      p_is_active: Boolean(isActive)
+    });
+    if (error) throw error;
+    return data as { success: boolean; active_seconds: number; required_seconds: number; ready: boolean };
+  };
+
   const verifyAd = async (sessionToken: string) => {
     await ensureAuth();
     const { data, error } = await client.rpc('yt_verify_and_complete_link', {
@@ -688,6 +698,7 @@ export function createYtCoinService(client: typeof supabase, syncAuth?: () => Pr
     loadDashboard,
     loadQuickState,
     startAd,
+    heartbeatAd,
     verifyAd,
     setPin,
     liquidate,
