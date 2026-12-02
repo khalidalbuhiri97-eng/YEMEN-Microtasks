@@ -181,7 +181,8 @@ const EXOCLICK_BANNER_CODE = `<script async type="application/javascript" src="h
 <ins class="eas6a97888e37" data-zoneid="6109072"></ins>
 <script>(AdProvider = window.AdProvider || []).push({"serve": {}});</script>`;
 
-const EXOCLICK_VIDEO_VAST_URL = 'https://s.magsrv.com/v1/vast.php?idz=6107774';
+const EXOCLICK_VIDEO_VAST_URL = 'https://s.magsrv.com/v1/vast.php?idz=6107832';
+const EXOCLICK_VIDEO_MP4_FALLBACK = 'https://n2j9y0x0.bxcdn.net/library/952586/33413d568c14ddab3a5c2488e92692853fb643f5.mp4';
 
 function defaultVerificationForFormat(adFormat: MiningAdFormat): AdVerificationMode {
   if (['instream_video', 'invideo_banner', 'video_slider', 'outstream_video', 'vertical_video'].includes(adFormat)) {
@@ -563,12 +564,13 @@ export const MiningAdsManager: React.FC<MiningAdsManagerProps> = ({
   const openExoClickVideoPreset = () => {
     const existing = templates.find(
       (t) =>
-        (t.vastUrl || '').includes('6107774') ||
-        t.title.trim() === 'YemenTask_ExoClick_Video_VAST_6107774'
+        ((t.vastUrl || '').includes('6107832') || (t.vastUrl || '').includes('6107774')) ||
+        t.title.trim() === 'YemenTask_ExoClick_Video_VAST_6107774' ||
+        t.title.trim() === 'YemenTask_ExoClick_Video_VAST_6107832'
     );
     if (existing) {
       openEditTemplate(existing);
-      showToast('قالب فيديو ExoClick VAST (Zone 6107774) مضاف مسبقاً — تم فتحه للتعديل.', 'info');
+      showToast('قالب فيديو ExoClick VAST (Zone 6107832) مضاف مسبقاً — تم فتحه للتعديل.', 'info');
       return;
     }
     const targetPlc =
@@ -579,7 +581,7 @@ export const MiningAdsManager: React.FC<MiningAdsManagerProps> = ({
     setEditingTpl(null);
     setTplForm({
       ...DEFAULT_TEMPLATE_FORM,
-      title: 'YemenTask_ExoClick_Video_VAST_6107774',
+      title: 'YemenTask_ExoClick_Video_VAST_6107832',
       sourceName: 'ExoClick',
       placementKey: targetPlc?.placementKey || 'mining_video_primary',
       templateType: 'vast_url',
@@ -587,6 +589,7 @@ export const MiningAdsManager: React.FC<MiningAdsManagerProps> = ({
       deviceTarget: 'all',
       codeContent: '',
       vastUrl: EXOCLICK_VIDEO_VAST_URL,
+      mediaUrl: EXOCLICK_VIDEO_MP4_FALLBACK,
       width: '640',
       height: '360',
       priority: '20',
@@ -1071,7 +1074,7 @@ export const MiningAdsManager: React.FC<MiningAdsManagerProps> = ({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>فيديو ExoClick VAST (6107774)</span>
+            <span>فيديو ExoClick VAST (6107832)</span>
           </button>
 
           <button
