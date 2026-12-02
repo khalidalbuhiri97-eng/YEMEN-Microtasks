@@ -342,12 +342,13 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
                 <PlayCircle className="w-12 h-12 text-amber-400" />
                 <button
                   type="button"
+                  aria-label="تشغيل إعلان ExoClick داخل مشغل الفيديو"
                   disabled={!sdkReady || Boolean(sdkError)}
                   onClick={() => void startAd()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-black text-[#0B0E14] disabled:opacity-50"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-amber-500 to-yellow-400 px-6 py-3 text-sm font-black text-[#0B0E14] shadow-lg shadow-amber-500/20 transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <PlayCircle className="w-4 h-4" />
-                  {status === 'fallback' ? 'إعادة طلب إعلان من الشبكة' : 'تشغيل الإعلان'}
+                  <PlayCircle className="h-5 w-5" />
+                  {status === 'fallback' ? 'إعادة طلب الإعلان' : '▶ تشغيل الإعلان'}
                 </button>
                 {sdkError && <span className="text-xs text-rose-300">{sdkError}</span>}
                 {(status === 'error' || status === 'fallback') && errorMessage && (
