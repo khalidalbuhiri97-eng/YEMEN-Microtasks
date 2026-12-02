@@ -47,18 +47,31 @@ function loadImaSdk(): Promise<void> {
 
   if (!imaSdkPromise) {
     imaSdkPromise = new Promise((resolve, reject) => {
+      let settled = false;
       let script = document.querySelector<HTMLScriptElement>('script[data-yemen-ima-sdk="true"]');
-      const onLoad = () => {
+      const timeoutId = window.setTimeout(() => {
+        finishWithError(new Error('انتهت مهلة تحميل مكتبة Google IMA. تحقق من الاتصال أو مانع الإعلانات ثم أعد المحاولة.'));
+      }, 12000);
+
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeoutId);
         if (window.google?.ima) resolve();
         else {
           imaSdkPromise = null;
           reject(new Error('تم تحميل مكتبة IMA لكن واجهة التشغيل غير متاحة.'));
         }
       };
-      const onError = () => {
+      const finishWithError = (error: Error) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeoutId);
         imaSdkPromise = null;
-        reject(new Error('تعذر تحميل مكتبة إعلانات Google IMA.'));
+        reject(error);
       };
+      const onLoad = () => finish();
+      const onError = () => finishWithError(new Error('تعذر تحميل مكتبة إعلانات Google IMA.'));
 
       if (!script) {
         script = document.createElement('script');
@@ -66,17 +79,38 @@ function loadImaSdk(): Promise<void> {
         script.async = true;
         script.crossOrigin = 'anonymous';
         script.dataset.yemenImaSdk = 'true';
-        script.addEventListener('load', onLoad, { once: true });
-        script.addEventListener('error', onError, { once: true });
         document.head.appendChild(script);
-      } else {
-        script.addEventListener('load', onLoad, { once: true });
-        script.addEventListener('error', onError, { once: true });
+      }
+      script.addEventListener('load', onLoad, { once: true });
+      script.addEventListener('error', onError, { once: true });
+
+      // A script tag may already exist (or have completed loading) before this
+      // component attaches its listeners. Do not wait forever for a missed event.
+      if (window.google?.ima || script.readyState === 'loaded' || script.readyState === 'complete') {
+        finish();
       }
     });
   }
 
   return imaSdkPromise;
+}
+
+// ExoClick VAST endpoints are fetched through the same-origin proxy to avoid
+// browser CORS failures on the initial XML request. Other providers keep their
+// original ad tag URL and existing integration behavior.
+function getImaAdTagUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl, window.location.origin);
+    const host = parsed.hostname.toLowerCase();
+    const isExoClickHost =
+      host === 'magsrv.com' || host.endsWith('.magsrv.com') ||
+      host === 'exoclick.com' || host.endsWith('.exoclick.com') ||
+      host === 'exosrv.com' || host.endsWith('.exosrv.com');
+    if (!isExoClickHost || parsed.protocol !== 'https:') return rawUrl;
+    return `${window.location.origin}/api/mining-ads/vast-proxy?url=${encodeURIComponent(parsed.toString())}`;
+  } catch {
+    return rawUrl;
+  }
 }
 
 export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
@@ -157,7 +191,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
         try {
           const imaPlayer = player as any;
           imaPlayer.ima({
-            adTagUrl: vastUrl,
+            adTagUrl: getImaAdTagUrl(vastUrl),
             locale: 'ar',
             showCountdown: true,
             vastLoadTimeout: 15000,
@@ -276,8 +310,10 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
       // Video.js IMA requires this call to occur directly in the user's tap on mobile.
       player.ima.initializeAdDisplayContainer();
     } catch (error: any) {
-      setErrorMessage(error?.message || 'تعذر تهيئة مساحة عرض الإعلان على هذا الجهاز.');
+      const message = error?.message || 'تعذر تهيئة مساحة عرض الإعلان على هذا الجهاز.';
+      setErrorMessage(message);
       setStatus(fallbackVideoUrl ? 'fallback' : 'error');
+      if (!fallbackVideoUrl) void emitOnce('vast_error').catch(() => {});
       return;
     }
 
@@ -292,7 +328,8 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
 
     try {
       // This is an ad-only slot: no content video is passed to IMA.
-      player.ima.setContentWithAdTag(null, vastUrl);
+      const adTagUrl = getImaAdTagUrl(vastUrl);
+      player.ima.setContentWithAdTag(null, adTagUrl);
       player.ima.requestAds();
       requestTimerRef.current = window.setTimeout(() => {
         if (!startedRef.current) {
