@@ -879,7 +879,9 @@ export const MiningAdTemplateCard: React.FC<{
     localActiveTickRef.current = 0;
     setLocalActiveTick(0);
     setTrackingSession(null);
+    trackingSessionRef.current = null;
     setSessionToken('');
+    sessionTokenRef.current = '';
   }, [template.id, template.mediaUrl]);
 
   useEffect(() => {
