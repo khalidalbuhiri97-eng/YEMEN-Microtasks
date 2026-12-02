@@ -6865,7 +6865,7 @@ export const supabaseDb = {
     const adminClient = getSupabaseAdminClient();
     const { data: extAcc, error: extErr } = await adminClient
       .from('external_accounts')
-      .select('id, status')
+      .select('id, status, fund_scope')
       .eq('id', params.externalAccountId)
       .maybeSingle();
 
@@ -6877,6 +6877,9 @@ export const supabaseDb = {
     }
     if (!extAcc) throw new Error('الحساب الخارجي المختار غير موجود.');
     if (extAcc.status !== 'active') throw new Error('الحساب الخارجي المختار مجمد حالياً.');
+    if (params.depositPurpose === 'advertiser_wallet' && !['advertiser', 'mixed'].includes(String(extAcc.fund_scope || '').toLowerCase())) {
+      throw new Error('حساب التحصيل المختار غير مخصص لشحن محافظ المعلنين.');
+    }
 
     // Block duplicate active or previously approved receipt reference numbers
     const { data: dupRow } = await adminClient
