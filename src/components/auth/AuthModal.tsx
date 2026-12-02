@@ -97,11 +97,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
           setIsSubmitting(false);
           return;
         }
+        const cleanRegistrationEmail = email.trim().toLowerCase();
+        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanRegistrationEmail)) {
+          throw new Error('يرجى إدخال بريد إلكتروني صحيح لاستلام رمز التحقق.');
+        }
         const resolvedCity = geoSelection.lowestNameAr || geoSelection.pathTextAr || city || 'صنعاء';
+        try {
+          window.sessionStorage.setItem('yemen_task_pending_verification_email', cleanRegistrationEmail);
+        } catch {
+          // The email is also passed directly to the verification route after registration.
+        }
         await register({
           fullName,
           phone,
-          email: email.trim().toLowerCase(),
+          email: cleanRegistrationEmail,
           password,
           city: resolvedCity,
           countryId: geoSelection.countryId,
@@ -338,9 +347,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
                   <Mail className="absolute right-3 top-2.5 w-4 h-4 text-slate-400" />
                   <input
                     type="email"
+                    name="email"
                     required
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    inputMode="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    onInput={(e) => setEmail((e.currentTarget as HTMLInputElement).value)}
                     placeholder="email@example.com"
                     className="w-full pr-9 pl-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900 dark:text-slate-100"
                   />
