@@ -19,8 +19,7 @@ begin
  insert into public.yt_link_tracking_sessions(user_id,ad_id,session_token_hash,purpose,status,required_seconds,agent)
  values(u,p_ad_id,encode(extensions.digest(token,'sha256'),'hex'),p_purpose,'pending',a.duration_seconds,jsonb_build_object('user_agent',left(coalesce(p_agent,''),300),'active_seconds',0,'last_heartbeat_at',null,'active',false)::text);
  return jsonb_build_object('session_token',token,'ad_url',a.ad_url,'ad_code',a.ad_code,'ad_type',a.ad_type,'required_seconds',a.duration_seconds);
-end; $function$
-
+end; $function$;
 
 CREATE OR REPLACE FUNCTION public.yt_heartbeat_link_session(p_session_token text, p_is_active boolean)
  RETURNS jsonb
@@ -46,8 +45,7 @@ BEGIN
  UPDATE public.yt_link_tracking_sessions SET agent=jsonb_build_object('user_agent',coalesce(state->>'user_agent',left(coalesce(s.agent,''),300)),'active_seconds',round(active_sec,2),'last_heartbeat_at',now(),'active',next_active)::text WHERE id=s.id;
  RETURN jsonb_build_object('success',true,'active_seconds',round(active_sec,2),'required_seconds',s.required_seconds,'ready',active_sec>=s.required_seconds);
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.yt_verify_and_complete_link(p_session_token text)
  RETURNS jsonb
@@ -150,8 +148,7 @@ BEGIN
  RETURN jsonb_build_object('success',true,'reward_yt',reward::numeric/100000,
   'referral_bonus_yt',bonus::numeric/100000,'referral_activation_bonus_yt',activation_bonus::numeric/100000,
   'referral_ads_completed',coalesce(refrow.successful_ad_count,0),'completed_today',true);
-END;$function$
-
+END;$function$;
 
 CREATE OR REPLACE FUNCTION public.touch_profile_last_seen()
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
