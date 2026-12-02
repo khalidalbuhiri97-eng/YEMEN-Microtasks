@@ -1152,7 +1152,7 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
                 >
                   <div className="space-y-2 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                      <span className={`px-2.5 py-0.5 rounded-md font-bold ${meta.cls}`}>
+                      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold ${meta.cls}`}>
                         {meta.label}
                       </span>
                       <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
@@ -1163,7 +1163,8 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
                         الظهور: <strong className="text-slate-700 dark:text-slate-200">{visibleIdentity}</strong>
                       </span>
                       <span aria-hidden="true" className="text-slate-400">·</span>
-                      <span className="text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-1 text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
+                        <MapPin className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                         النطاق:{' '}
                         <strong className="text-slate-700 dark:text-slate-200">
                           {camp.countryFlag ? `${camp.countryFlag} ` : ''}
@@ -1175,7 +1176,8 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
                         </strong>
                       </span>
                       <span aria-hidden="true" className="text-slate-400">·</span>
-                      <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-1 font-mono tabular-nums text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
+                        <CalendarDays className="h-3.5 w-3.5" />
                         {new Date(camp.createdAt).toLocaleDateString('ar-YE')}
                       </span>
                     </div>
@@ -1210,7 +1212,7 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
                       <span>·</span>
                       <span className="rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-slate-800/70">الرسوم: {formatYer(camp.feeUnits)} ر.ي</span>
                       <span>·</span>
-                      <span className="font-bold text-slate-900 dark:text-white">
+                      <span className="rounded-lg bg-emerald-50 px-2.5 py-1.5 font-extrabold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
                         الإجمالي: {formatYer(camp.totalUnits)} ر.ي
                       </span>
                       {camp.refundedUnits > 0 && (
