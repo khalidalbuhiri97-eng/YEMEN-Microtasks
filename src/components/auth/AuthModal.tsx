@@ -131,7 +131,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
         const candidateEmail = identifier.trim().toLowerCase();
         setIsResendingVerify(true);
         try {
-          const resendResult = await api.resendVerificationEmail(candidateEmail);
+          await api.resendVerificationEmail(candidateEmail);
           window.sessionStorage.setItem('yemen_task_pending_verification_email', candidateEmail);
           window.location.assign(`/verify-email?email=${encodeURIComponent(candidateEmail)}`);
           return;
