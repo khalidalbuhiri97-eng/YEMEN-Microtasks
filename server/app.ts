@@ -535,6 +535,7 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
       email: cleanEmail,
       password: password,
       options: {
+        emailRedirectTo: `${AUTH_REDIRECT_URL}/verify-email?email=${encodeURIComponent(cleanEmail)}`,
         data: {
           full_name: fullName.trim(),
           phone: cleanPhone,
@@ -878,6 +879,9 @@ app.post('/api/auth/resend-verification', async (req: Request, res: Response) =>
     const { error: resendErr } = await supabaseServer.auth.resend({
       type: 'signup',
       email: targetEmail,
+      options: {
+        emailRedirectTo: `${AUTH_REDIRECT_URL}/verify-email?email=${encodeURIComponent(targetEmail)}`,
+      },
     });
 
     if (resendErr) {
