@@ -123,14 +123,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
       onClose();
     } catch (err: any) {
       const msg = err?.message || 'فشلت العملية، يرجى التأكد من البيانات المدخلة.';
-      setError(msg);
-      if (
+      const isEmailUnverified =
         msg.includes('تأكيد بريدك') ||
         msg.toLowerCase().includes('email not confirmed') ||
-        msg.toLowerCase().includes('not confirmed')
-      ) {
-        const candidateEmail = identifier.includes('@') ? identifier.trim().toLowerCase() : email.trim().toLowerCase();
-        setUnverifiedEmailForResend(candidateEmail || null);
+        msg.toLowerCase().includes('not confirmed');
+      if (isEmailUnverified && mode === 'login' && identifier.includes('@')) {
+        const candidateEmail = identifier.trim().toLowerCase();
+        setIsResendingVerify(true);
+        try {
+          const resendResult = await api.resendVerificationEmail(candidateEmail);
+          window.sessionStorage.setItem('yemen_task_pending_verification_email', candidateEmail);
+          window.location.assign(`/verify-email?email=${encodeURIComponent(candidateEmail)}`);
+          return;
+        } catch (resendError: any) {
+          setError(resendError?.message || 'تعذر إرسال رمز التحقق. حاول مجدداً بعد قليل.');
+        } finally {
+          setIsResendingVerify(false);
+        }
+      } else {
+        setError(isEmailUnverified
+          ? 'بريدك الإلكتروني غير مؤكد. أدخل البريد الإلكتروني المسجل لإرسال رمز التحقق.'
+          : msg);
+        if (isEmailUnverified) {
+          const candidateEmail = identifier.includes('@') ? identifier.trim().toLowerCase() : email.trim().toLowerCase();
+          setUnverifiedEmailForResend(candidateEmail || null);
+        }
       }
     } finally {
       setIsSubmitting(false);
@@ -144,8 +161,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
     try {
       const res = await api.resendVerificationEmail(unverifiedEmailForResend);
       setSuccessMessage(
-        res?.message || 'تم إرسال رابط التفعيل إلى بريدك الإلكتروني بنجاح. افتح الرابط ثم أعد تسجيل الدخول.'
+        res?.message || 'تم إرسال رمز التحقق إلى بريدك الإلكتروني. أدخله في صفحة التحقق لإكمال تسجيل الدخول.'
       );
+      window.sessionStorage.setItem('yemen_task_pending_verification_email', unverifiedEmailForResend);
+      window.location.assign(`/verify-email?email=${encodeURIComponent(unverifiedEmailForResend)}`);
       setUnverifiedEmailForResend(null);
     } catch (err: any) {
       setError(err?.message || 'تعذر إعادة إرسال رابط التفعيل حالياً.');
