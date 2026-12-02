@@ -141,6 +141,10 @@ export interface UserProfile {
   contactPerson?: string;
   createdAt: string;
   updatedAt: string;
+  /** آخر نشاط مسجل للمستخدم من ملفه في Supabase */
+  lastSeenAt?: string | null;
+  /** آخر تسجيل دخول من Supabase Auth */
+  lastSignInAt?: string | null;
 }
 
 export interface UserWallet {
