@@ -5,6 +5,7 @@ import {
   clearAuthToken,
   getAuthToken,
   getRefreshToken,
+  syncSupabaseSession,
   SessionExpiredError,
 } from '../api/client.ts';
 import type { UserProfile, UserWallet } from '../types/index.ts';
@@ -218,6 +219,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     loadCurrentUser();
   }, [loadCurrentUser]);
+
+  // تسجيل آخر ظهور من الخادم بمعدل محدود، مع تحديث عند العودة إلى التطبيق.
+  useEffect(() => {
+    if (!user?.id || isUsingOfflineSession || !isOnline) return;
+    let stopped = false;
+    const touchLastSeen = async () => {
+      try {
+        await syncSupabaseSession();
+        if (!stopped) await supabase.rpc('touch_profile_last_seen');
+      } catch {
+        // Last-seen telemetry must never interrupt the user's session or core actions.
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && document.hasFocus()) void touchLastSeen();
+    };
+    void touchLastSeen();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && document.hasFocus()) void touchLastSeen();
+    }, 180000);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [user?.id, isUsingOfflineSession, isOnline]);
 
   useEffect(() => {
     const handleOnline = () => {
