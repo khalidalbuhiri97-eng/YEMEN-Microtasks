@@ -33,7 +33,10 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "vite": "^6.0.11",
-    "web-push": "^4.0.0"
+    "web-push": "^4.0.0",
+    "video.js": "^8.24.2",
+    "videojs-contrib-ads": "^7.5.2",
+    "videojs-ima": "^2.6.0"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
