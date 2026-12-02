@@ -83,6 +83,24 @@ const loadSdk = (): Promise<void> => {
   return sdkPromise;
 };
 
+
+// Use the same-origin VAST proxy already used by the main mining video player.
+// ExoClick VAST endpoints may reject the browser's direct cross-origin request.
+function getImaAdTagUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl, window.location.origin);
+    const host = parsed.hostname.toLowerCase();
+    const isExoClickHost =
+      host === 'magsrv.com' || host.endsWith('.magsrv.com') ||
+      host === 'exoclick.com' || host.endsWith('.exoclick.com') ||
+      host === 'exosrv.com' || host.endsWith('.exosrv.com');
+    if (!isExoClickHost || parsed.protocol !== 'https:') return rawUrl;
+    return `${window.location.origin}/api/mining-ads/vast-proxy?url=${encodeURIComponent(parsed.toString())}`;
+  } catch {
+    return rawUrl;
+  }
+}
+
 export default function TaskaRewardedVideoPlayer({
   adUrl,
   adCode,
@@ -152,7 +170,7 @@ export default function TaskaRewardedVideoPlayer({
 
         // Configure IMA once. Do not wait for an undocumented ads-loader event.
         initializeIma.call(player, {
-          adTagUrl: adUrl,
+          adTagUrl: getImaAdTagUrl(adUrl),
           locale: 'ar',
           showCountdown: true,
           vastLoadTimeout: 15000,
