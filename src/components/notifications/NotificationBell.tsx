@@ -31,32 +31,36 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
-function playSubtleNotificationChime(): void {
+function playNotificationSound(soundKey: string = 'soft_chime'): void {
   try {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const patterns: Record<string, number[]> = {
+      soft_chime: [660, 880],
+      classic_chime: [784, 988, 1175],
+      bright_ping: [1046],
+    };
+    const frequencies = patterns[soundKey] || patterns.soft_chime;
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(660, now);
-    osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.08, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.26);
-    setTimeout(() => {
-      ctx.close().catch(() => {});
-    }, 400);
+    frequencies.forEach((frequency, index) => {
+      const startAt = now + index * 0.12;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(frequency, startAt);
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.exponentialRampToValueAtTime(0.065, startAt + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startAt);
+      osc.stop(startAt + 0.23);
+    });
+    window.setTimeout(() => { ctx.close().catch(() => {}); }, 650);
   } catch {
-    // Autoplay or device silent mode cleanly ignored
+    // Respect browser autoplay policies and device silent mode.
   }
 }
 
@@ -100,6 +104,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isMarkingAll, setIsMarkingAll] = useState(false);
+  const [notificationSound, setNotificationSound] = useState<string>('soft_chime');
   const [isSoundMuted, setIsSoundMuted] = useState<boolean>(() => {
     try {
       return localStorage.getItem(SOUND_MUTE_KEY) === '1';
@@ -127,6 +132,25 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
     reason?: string;
   }>({ checked: false, configured: false, publicKey: null });
 
+  useEffect(() => {
+    if (!user || !isOnline) return;
+    let cancelled = false;
+    const loadSoundSetting = async () => {
+      try {
+        const result = await api.getSettings();
+        const selected = result?.settings?.notificationSound;
+        if (!cancelled && ['soft_chime', 'classic_chime', 'bright_ping'].includes(selected)) {
+          setNotificationSound(selected);
+        }
+      } catch {
+        // Keep the built-in default if platform settings are unavailable.
+      }
+    };
+    void loadSoundSetting();
+    const refresh = window.setInterval(loadSoundSetting, 300000);
+    return () => { cancelled = true; window.clearInterval(refresh); };
+  }, [user?.id, isOnline]);
+
   const knownIdsRef = useRef<Set<string>>(new Set());
   const hasHydratedRef = useRef(false);
 
@@ -137,7 +161,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
       localStorage.setItem(SOUND_MUTE_KEY, next ? '1' : '0');
     } catch {}
     if (!next) {
-      playSubtleNotificationChime();
+      playNotificationSound(notificationSound);
     }
   };
 
@@ -271,7 +295,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
     } finally {
       setIsLoading(false);
     }
-  }, [user, isOnline, isSoundMuted]);
+  }, [user, isOnline, isSoundMuted, notificationSound]);
 
   useEffect(() => {
     fetchNotifications();
