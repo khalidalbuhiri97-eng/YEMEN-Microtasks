@@ -4798,6 +4798,10 @@ export const supabaseDb = {
 
   async updateSettings(payload: any): Promise<PlatformSettings> {
     const db = getDbClient();
+    if (payload.notificationSound !== undefined &&
+      !['soft_chime', 'classic_chime', 'bright_ping'].includes(String(payload.notificationSound))) {
+      throw new Error('نغمة الإشعارات المحددة غير مدعومة.');
+    }
     if (payload.advertiserCampaignFeePercentage !== undefined) {
       const pct = Number(payload.advertiserCampaignFeePercentage);
       if (!Number.isFinite(pct) || pct < 0 || pct > 50) {
