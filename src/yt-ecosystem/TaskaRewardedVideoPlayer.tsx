@@ -145,89 +145,83 @@ export default function TaskaRewardedVideoPlayer({
           callbacks.current.onCompleted();
         });
       } else {
-        // onDemand is essential here: IMA's default onLoad mode requests ads
-        // as soon as the player is ready. This component must initialize the
-        // AdDisplayContainer first, then request the ad exactly once.
         const initializeIma = player.ima;
         if (typeof initializeIma !== 'function') {
           throw new Error('إضافة Video.js IMA غير محمّلة. أعد تحميل الصفحة وحاول مجدداً.');
         }
 
-        // Listen for the actual AdsLoader instance before initializing IMA.
-        // player.ready() only means Video.js is ready; it does NOT guarantee
-        // videojs-ima has created its internal AdsLoader. Calling requestAds()
-        // before the ads-loader event causes the null.requestAds runtime error.
-        let adRequestStarted = false;
-        player.one('ads-loader', () => {
-          if (disposed || adRequestStarted) return;
-          adRequestStarted = true;
-          try {
-            const imaApi = player?.ima;
-            if (!imaApi || typeof imaApi.requestAds !== 'function') {
-              throw new Error('لم يكتمل تجهيز محمّل إعلانات IMA. أعد المحاولة.');
-            }
-            // The component is mounted as a direct result of the user's
-            // "ابدأ التعدين" action; initialize the display container once.
-            imaApi.initializeAdDisplayContainer();
-            imaApi.requestAds();
-          } catch (requestError: any) {
-            reportError(requestError?.message || 'تعذر طلب إعلان الفيديو.');
-          }
-        });
-
+        // Configure IMA once. Do not wait for an undocumented ads-loader event.
         initializeIma.call(player, {
           adTagUrl: adUrl,
           locale: 'ar',
           showCountdown: true,
           vastLoadTimeout: 15000,
           numRedirects: 4,
-          adsRenderingSettings: {
-            restoreCustomPlaybackStateOnAdBreakComplete: true
+          adsRenderingSettings: { restoreCustomPlaybackStateOnAdBreakComplete: true }
+        });
+
+        const ima = window.google?.ima;
+        const imaApi = player.ima;
+        if (!ima || !imaApi || typeof imaApi.requestAds !== 'function') {
+          throw new Error('تعذر تهيئة محمّل إعلانات IMA. أعد تحميل الصفحة ثم حاول مجدداً.');
+        }
+
+        let adStarted = false;
+        const adStartTimeout = window.setTimeout(() => {
+          if (!adStarted && !disposed) {
+            reportError('لم يصل إعلان فيديو من الشبكة خلال 20 ثانية. تحقق من رابط VAST أو إعدادات مزود الإعلان ثم أعد المحاولة.');
           }
+        }, 20000);
+        const markStarted = () => {
+          if (disposed || adStarted) return;
+          adStarted = true;
+          window.clearTimeout(adStartTimeout);
+          setLoading(false);
+          callbacks.current.onStarted?.();
+        };
+        imaApi.addEventListener(ima.AdEvent.Type.STARTED, markStarted);
+        imaApi.addEventListener(ima.AdEvent.Type.COMPLETE, () => {
+          if (disposed || completedRef.current) return;
+          window.clearTimeout(adStartTimeout);
+          completedRef.current = true;
+          setLoading(false);
+          setDone(true);
+          callbacks.current.onCompleted();
         });
-
-        // Use the documented Video.js IMA lifecycle events. The plugin emits
-        // ads-manager only after the AdsManager has been created.
-        player.on('ads-manager', () => {
-          if (disposed) return;
-          const ima = window.google?.ima;
-          const imaApi = player?.ima;
-          if (!ima || !imaApi) return;
-          imaApi.addEventListener(ima.AdEvent.Type.STARTED, () => {
-            if (!disposed) callbacks.current.onStarted?.();
-          });
-          imaApi.addEventListener(ima.AdEvent.Type.COMPLETE, () => {
-            if (disposed || completedRef.current) return;
-            completedRef.current = true;
-            setDone(true);
-            callbacks.current.onCompleted();
-          });
-        });
-
+        player.on('ads-ad-started', markStarted);
         player.on('adslog', (event: any) => {
           const adError = event?.data?.AdError;
           if (adError) {
+            window.clearTimeout(adStartTimeout);
             reportError(adError.getMessage?.() || 'تعذر تشغيل إعلان الفيديو حالياً.');
           }
         });
+
+        try {
+          // IMA owns VAST playback after the AdsLoader has been initialized.
+          imaApi.initializeAdDisplayContainer();
+          imaApi.requestAds();
+        } catch (requestError: any) {
+          window.clearTimeout(adStartTimeout);
+          throw new Error(requestError?.message || 'تعذر إرسال طلب إعلان الفيديو.');
+        }
       }
 
       setReady(true);
       player.muted(true);
 
-      // For VAST, ad loading is requested only from the "ads-loader" event
-      // above, after the plugin has created its internal AdsLoader.
-
       if (disposed) return;
-      try {
-        await Promise.resolve(player.play());
-      } catch (playError: any) {
-        if (disposed) return;
-        reportError(playError?.message || 'منع المتصفح تشغيل الإعلان تلقائياً. اضغط «ابدأ التعدين» مرة أخرى.');
-        return;
-      }
 
-      if (!disposed) setLoading(false);
+      // Direct media needs play(); IMA manages VAST playback after requestAds().
+      if (directVideo) {
+        try {
+          await Promise.resolve(player.play());
+          if (!disposed) setLoading(false);
+        } catch (playError: any) {
+          if (disposed) return;
+          reportError(playError?.message || 'منع المتصفح تشغيل الفيديو تلقائياً. حاول مرة أخرى.');
+        }
+      }
     };
 
     completedRef.current = false;
