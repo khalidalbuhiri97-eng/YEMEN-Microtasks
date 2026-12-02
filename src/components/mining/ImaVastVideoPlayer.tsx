@@ -21,6 +21,7 @@ interface ImaVastVideoPlayerProps {
   isPreview: boolean;
   onEmitVastEvent: (eventName: VastEventName, meta?: Record<string, any>) => Promise<void>;
   onEnsureTrackingStarted: () => Promise<boolean>;
+  onCompleteTracking: () => Promise<void>;
 }
 
 declare global {
@@ -78,6 +79,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
   isPreview,
   onEmitVastEvent,
   onEnsureTrackingStarted,
+  onCompleteTracking,
 }) => {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -89,14 +91,14 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
   const startedRef = useRef(false);
   const sessionReadyRef = useRef(false);
   const sentEventsRef = useRef<Set<string>>(new Set());
-  const callbacksRef = useRef({ onEmitVastEvent, onEnsureTrackingStarted });
+  const callbacksRef = useRef({ onEmitVastEvent, onEnsureTrackingStarted, onCompleteTracking });
   const [sdkReady, setSdkReady] = useState(false);
   const [sdkError, setSdkError] = useState<string | null>(null);
   const [status, setStatus] = useState<'ready' | 'loading' | 'playing' | 'complete' | 'fallback' | 'error'>('ready');
   const [errorMessage, setErrorMessage] = useState('');
   const [fallbackVisible, setFallbackVisible] = useState(false);
 
-  callbacksRef.current = { onEmitVastEvent, onEnsureTrackingStarted };
+  callbacksRef.current = { onEmitVastEvent, onEnsureTrackingStarted, onCompleteTracking };
 
   const clearRequestTimer = () => {
     if (requestTimerRef.current !== null) {
@@ -105,10 +107,10 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
     }
   };
 
-  const emitOnce = (eventName: VastEventName) => {
+  const emitOnce = async (eventName: VastEventName) => {
     if (isPreview || sentEventsRef.current.has(eventName)) return;
     sentEventsRef.current.add(eventName);
-    void callbacksRef.current.onEmitVastEvent(eventName);
+    await callbacksRef.current.onEmitVastEvent(eventName);
   };
 
   useEffect(() => {
@@ -162,8 +164,11 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
         manager.addEventListener(ima.AdEvent.Type.MIDPOINT, () => emitOnce('vast_midpoint'));
         manager.addEventListener(ima.AdEvent.Type.THIRD_QUARTILE, () => emitOnce('vast_thirdQuartile'));
         manager.addEventListener(ima.AdEvent.Type.COMPLETE, () => {
-          emitOnce('vast_complete');
-          setStatus('complete');
+          void (async () => {
+            await emitOnce('vast_complete');
+            if (!isPreview) await callbacksRef.current.onCompleteTracking();
+            setStatus('complete');
+          })();
         });
         manager.addEventListener(ima.AdEvent.Type.CLICK, () => emitOnce('vast_clickThrough'));
         manager.addEventListener(ima.AdEvent.Type.ALL_ADS_COMPLETED, () => {
