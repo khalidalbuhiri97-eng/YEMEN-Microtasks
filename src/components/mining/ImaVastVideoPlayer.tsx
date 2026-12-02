@@ -98,7 +98,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
   const callbacksRef = useRef({ onEmitVastEvent, onEnsureTrackingStarted, onCompleteTracking });
   const [sdkReady, setSdkReady] = useState(!vastUrl);
   const [sdkError, setSdkError] = useState<string | null>(null);
-  const [status, setStatus] = useState<'ready' | 'loading' | 'playing' | 'complete' | 'fallback' | 'error'>(
+  const [status, setStatus] = useState<'ready' | 'loading' | 'playing' | 'complete' | 'fallback' | 'fallback-playing' | 'error'>(
     vastUrl ? 'ready' : 'fallback'
   );
   const [errorMessage, setErrorMessage] = useState('');
@@ -184,7 +184,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
               startedRef.current = true;
               clearRequestTimer();
               setStatus('playing');
-              emitOnce('vast_start');
+              void emitOnce('vast_start');
             });
             manager.addEventListener(ima.AdEvent.Type.FIRST_QUARTILE, () => void emitOnce('vast_firstQuartile'));
             manager.addEventListener(ima.AdEvent.Type.MIDPOINT, () => void emitOnce('vast_midpoint'));
@@ -208,7 +208,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
             clearRequestTimer();
             setStatus('playing');
           });
-          player.on('adserror', (event: any) => {
+          player.on('adserror', () => {
             const message = 'لم تتمكن شبكة الإعلان من توفير فيديو قابل للتشغيل.';
             failPlayback(String(message));
           });
@@ -302,7 +302,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
     const player = playerRef.current;
     if (!player || !fallbackVideoUrl) return;
     clearRequestTimer();
-    setStatus('fallback');
+    setStatus('fallback-playing');
     player.controls(true);
     player.src({ src: fallbackVideoUrl, type: 'video/mp4' });
     try {
@@ -326,7 +326,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
           playsInline
           preload="metadata"
         />
-        {vastUrl && status !== 'playing' && status !== 'complete' && (
+        {vastUrl && status !== 'playing' && status !== 'complete' && status !== 'fallback-playing' && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/70 p-4 text-center">
             {status === 'loading' ? (
               <>
@@ -372,11 +372,6 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
           <div className="absolute inset-0 z-40 flex items-center justify-center gap-2 bg-black/80 p-4 text-center text-xs text-rose-300">
             <AlertTriangle className="h-4 w-4" />
             {errorMessage || 'لا يتوفر إعلان فيديو حالياً.'}
-          </div>
-        )}
-        {directVideoOnly && !fallbackVideoUrl && (
-          <div className="absolute inset-0 flex items-center justify-center text-xs text-gray-400">
-            لا يتوفر فيديو حالياً.
           </div>
         )}
       </div>
