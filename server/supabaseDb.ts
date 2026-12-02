@@ -1202,20 +1202,20 @@ export const supabaseDb = {
     try {
       let profilesRes = await db
         .from('profiles')
-        .select('id, full_name, phone, city, area_name, country_id, administrative_division_id, avatar_url, account_status, referral_code, referred_by, company_name, contact_person, created_at, updated_at')
+        .select('id, full_name, phone, city, area_name, country_id, administrative_division_id, avatar_url, account_status, referral_code, referred_by, company_name, contact_person, created_at, updated_at, last_seen_at')
         .order('created_at', { ascending: false });
 
       if (profilesRes.error && profilesRes.error.code === '42703') {
         profilesRes = (await db
           .from('profiles')
-          .select('id, full_name, phone, city, area_name, avatar_url, account_status, referral_code, referred_by, company_name, contact_person, created_at, updated_at')
+          .select('id, full_name, phone, city, area_name, avatar_url, account_status, referral_code, referred_by, company_name, contact_person, created_at, updated_at, last_seen_at')
           .order('created_at', { ascending: false })) as any;
       }
 
       if (profilesRes.error && (profilesRes.error.code === '42703' || String(profilesRes.error.message || '').includes('referred_by'))) {
         profilesRes = (await db
           .from('profiles')
-          .select('id, full_name, phone, city, area_name, avatar_url, account_status, referral_code, company_name, contact_person, created_at, updated_at')
+          .select('id, full_name, phone, city, area_name, avatar_url, account_status, referral_code, company_name, contact_person, created_at, updated_at, last_seen_at')
           .order('created_at', { ascending: false })) as any;
       }
 
@@ -1236,16 +1236,19 @@ export const supabaseDb = {
         roleMap.set(r.user_id, r.role === 'admin' ? 'admin' : r.role === 'advertiser' ? 'advertiser' : 'user');
       }
 
-      const emailMap = new Map<string, string>();
+      const authUserMap = new Map<string, { email: string; lastSignInAt: string | null }>();
       try {
         const adminClient = getSupabaseAdminClient();
         const { data: authList } = await adminClient.auth.admin.listUsers({ perPage: 1000 });
         const authUsers: any[] = (authList?.users as any[]) || [];
-        for (const u of authUsers) {
-          if (u.email && u.id) emailMap.set(u.id, u.email);
+        for (const authUser of authUsers) {
+          if (authUser.id) authUserMap.set(authUser.id, {
+            email: authUser.email || '',
+            lastSignInAt: authUser.last_sign_in_at || null,
+          });
         }
       } catch {
-        // Ignore if service role key is unavailable
+        // Auth metadata is optional; profile activity remains available.
       }
 
       return (profilesRes.data || []).map((p: any) => {
@@ -1257,7 +1260,9 @@ export const supabaseDb = {
           id: p.id,
           fullName: p.full_name || '',
           phone: p.phone || '',
-          email: emailMap.get(p.id) || '',
+          email: authUserMap.get(p.id)?.email || '',
+          lastSeenAt: p.last_seen_at || null,
+          lastSignInAt: authUserMap.get(p.id)?.lastSignInAt || null,
           avatarUrl: p.avatar_url || '',
           role: roleMap.get(p.id) || 'user',
           status: (p.account_status as AccountStatus) || 'active',
