@@ -1726,6 +1726,24 @@ export const AdminDashboard: React.FC = () => {
               إعدادات النظام والرسوم والحدود
             </h2>
 
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/50 dark:bg-amber-950/20 space-y-2">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
+                نغمة إشعارات التطبيق الموحدة
+              </label>
+              <select
+                value={settings.notificationSound || 'soft_chime'}
+                onChange={(e) => setSettings({ ...settings, notificationSound: e.target.value as 'soft_chime' | 'classic_chime' | 'bright_ping' })}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+              >
+                <option value="soft_chime">هادئة — نغمتان لطيفتان (الافتراضية)</option>
+                <option value="classic_chime">كلاسيكية — ثلاث نغمات متتابعة</option>
+                <option value="bright_ping">تنبيه واضح — نغمة قصيرة</option>
+              </select>
+              <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+                تُحفظ في قاعدة البيانات وتُستخدم مركزياً عند وصول إشعار جديد داخل التطبيق. يمكن لكل مستخدم كتم الصوت من قائمة الإشعارات.
+              </p>
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -1811,7 +1829,7 @@ export const AdminDashboard: React.FC = () => {
                 }
                 openConfirmModal({
                   title: 'حفظ إعدادات المنصة',
-                  message: 'هل تريد حفظ التعديلات على حدود السحب والرسوم ومكافأة الإحالة؟',
+                  message: 'هل تريد حفظ إعدادات المنصة، بما فيها نغمة الإشعارات الموحدة؟',
                   confirmLabel: 'تأكيد الحفظ',
                   cancelLabel: 'إلغاء',
                   variant: 'primary',
