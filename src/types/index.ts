@@ -1014,6 +1014,7 @@ export interface CampaignFeePolicy {
 
 export interface PlatformSettings {
   id: string;
+  notificationSound?: 'soft_chime' | 'classic_chime' | 'bright_ping';
   platformName: string;
   currency: 'YER';
   minWithdrawal: number;
