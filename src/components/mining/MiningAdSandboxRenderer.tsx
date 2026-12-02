@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ImaVastVideoPlayer } from './ImaVastVideoPlayer.tsx';
 import type {
   AdCenterComfortSettings,
   AdTrackingSessionRecord,
@@ -847,6 +848,8 @@ export const MiningAdTemplateCard: React.FC<{
   // Server-Side Tracking State
   const [trackingSession, setTrackingSession] = useState<AdTrackingSessionRecord | null>(null);
   const [sessionToken, setSessionToken] = useState<string>('');
+  const trackingSessionRef = useRef<AdTrackingSessionRecord | null>(null);
+  const sessionTokenRef = useRef<string>('');
   const [trackingBusy, setTrackingBusy] = useState<boolean>(false);
   const [isInViewport, setIsInViewport] = useState<boolean>(false);
   const [pageVisible, setPageVisible] = useState<boolean>(() =>
@@ -876,7 +879,9 @@ export const MiningAdTemplateCard: React.FC<{
     localActiveTickRef.current = 0;
     setLocalActiveTick(0);
     setTrackingSession(null);
+    trackingSessionRef.current = null;
     setSessionToken('');
+    sessionTokenRef.current = '';
   }, [template.id, template.mediaUrl]);
 
   useEffect(() => {
@@ -981,7 +986,9 @@ export const MiningAdTemplateCard: React.FC<{
         deviceType: detectCurrentDeviceType(),
       });
       setTrackingSession(res.session);
+      trackingSessionRef.current = res.session;
       setSessionToken(res.sessionToken);
+      sessionTokenRef.current = res.sessionToken;
       localActiveTickRef.current = 0;
       setLocalActiveTick(0);
       autoCompletedRef.current = false;
@@ -1054,29 +1061,37 @@ export const MiningAdTemplateCard: React.FC<{
       | 'vast_error',
     metadata?: Record<string, any>
   ) => {
-    if (!trackingSession) return;
+    const activeSession = trackingSessionRef.current;
+    const activeToken = sessionTokenRef.current;
+    if (!activeSession) return;
     try {
-      const res = await api.sendAdTrackingEvent(trackingSession.id, {
-        sessionToken,
+      const res = await api.sendAdTrackingEvent(activeSession.id, {
+        sessionToken: activeToken,
         eventName,
         isVisible: document.visibilityState === 'visible',
         clientElapsedSec: localActiveTick,
         metadata,
       });
-      if (res?.session) setTrackingSession(res.session);
+      if (res?.session) {
+        trackingSessionRef.current = res.session;
+        setTrackingSession(res.session);
+      }
     } catch {
       // ignore non-fatal telemetry hiccup
     }
   };
 
   const handleCompleteTracking = async (options?: { silent?: boolean }) => {
-    if (!trackingSession) return;
+    const activeSession = trackingSessionRef.current;
+    const activeToken = sessionTokenRef.current;
+    if (!activeSession) return;
     setTrackingBusy(true);
     try {
-      const res = await api.completeAdTrackingSession(trackingSession.id, {
-        sessionToken,
+      const res = await api.completeAdTrackingSession(activeSession.id, {
+        sessionToken: activeToken,
         isVisible: document.visibilityState === 'visible',
       });
+      trackingSessionRef.current = res.session;
       setTrackingSession(res.session);
       if (!options?.silent) {
         showToast(res.message, res.completed ? 'success' : 'error');
@@ -1396,15 +1411,16 @@ export const MiningAdTemplateCard: React.FC<{
             />
           </div>
         ) : (
-          <TrackedVastVideoBox
+          <ImaVastVideoPlayer
             template={template}
-            videoSrc={safeMediaUrl}
             vastUrl={safeVastUrl}
+            fallbackVideoUrl={safeMediaUrl}
             maxHeight={h}
             maxWidth={w}
             isPreview={isPreview}
             onEmitVastEvent={handleEmitVastEvent}
             onEnsureTrackingStarted={async () => Boolean(await startOrGetTrackingSession())}
+            onCompleteTracking={handleCompleteTracking}
           />
         )
       ) : (
