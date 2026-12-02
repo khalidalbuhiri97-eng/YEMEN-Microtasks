@@ -153,33 +153,55 @@ export default function TaskaRewardedVideoPlayer({
           throw new Error('إضافة Video.js IMA غير محمّلة. أعد تحميل الصفحة وحاول مجدداً.');
         }
 
+        // Listen for the actual AdsLoader instance before initializing IMA.
+        // player.ready() only means Video.js is ready; it does NOT guarantee
+        // videojs-ima has created its internal AdsLoader. Calling requestAds()
+        // before the ads-loader event causes the null.requestAds runtime error.
+        let adRequestStarted = false;
+        player.one('ads-loader', () => {
+          if (disposed || adRequestStarted) return;
+          adRequestStarted = true;
+          try {
+            const imaApi = player?.ima;
+            if (!imaApi || typeof imaApi.requestAds !== 'function') {
+              throw new Error('لم يكتمل تجهيز محمّل إعلانات IMA. أعد المحاولة.');
+            }
+            // The component is mounted as a direct result of the user's
+            // "ابدأ التعدين" action; initialize the display container once.
+            imaApi.initializeAdDisplayContainer();
+            imaApi.requestAds();
+          } catch (requestError: any) {
+            reportError(requestError?.message || 'تعذر طلب إعلان الفيديو.');
+          }
+        });
+
         initializeIma.call(player, {
           adTagUrl: adUrl,
-          requestMode: 'onDemand',
           locale: 'ar',
           showCountdown: true,
           vastLoadTimeout: 15000,
           numRedirects: 4,
-          adsWillAutoplay: true,
-          adsWillPlayMuted: true,
-          adsManagerLoadedCallback: () => {
-            if (disposed) return;
-            const imaApi = player?.ima;
-            const ima = window.google?.ima;
-            if (!imaApi || !ima) return;
-
-            // Register after AdsManager exists. Registering before this point
-            // is ignored by videojs-ima and COMPLETE would never reach Taska.
-            imaApi.addEventListener(ima.AdEvent.Type.STARTED, () => {
-              if (!disposed) callbacks.current.onStarted?.();
-            });
-            imaApi.addEventListener(ima.AdEvent.Type.COMPLETE, () => {
-              if (disposed || completedRef.current) return;
-              completedRef.current = true;
-              setDone(true);
-              callbacks.current.onCompleted();
-            });
+          adsRenderingSettings: {
+            restoreCustomPlaybackStateOnAdBreakComplete: true
           }
+        });
+
+        // Use the documented Video.js IMA lifecycle events. The plugin emits
+        // ads-manager only after the AdsManager has been created.
+        player.on('ads-manager', () => {
+          if (disposed) return;
+          const ima = window.google?.ima;
+          const imaApi = player?.ima;
+          if (!ima || !imaApi) return;
+          imaApi.addEventListener(ima.AdEvent.Type.STARTED, () => {
+            if (!disposed) callbacks.current.onStarted?.();
+          });
+          imaApi.addEventListener(ima.AdEvent.Type.COMPLETE, () => {
+            if (disposed || completedRef.current) return;
+            completedRef.current = true;
+            setDone(true);
+            callbacks.current.onCompleted();
+          });
         });
 
         player.on('adslog', (event: any) => {
@@ -193,30 +215,8 @@ export default function TaskaRewardedVideoPlayer({
       setReady(true);
       player.muted(true);
 
-      if (!directVideo) {
-        // videojs-ima creates its AdsLoader from the player's ready callback.
-        // Calling requestAds before player.ready is the source of the null
-        // AdsLoader/requestAds failure seen in the Taska mining player.
-        await new Promise<void>((resolve, reject) => {
-          player.ready(() => {
-            if (disposed) {
-              resolve();
-              return;
-            }
-            try {
-              const imaApi = player.ima;
-              if (!imaApi || typeof imaApi.requestAds !== 'function') {
-                throw new Error('لم يكتمل تجهيز محمّل إعلانات IMA بعد. أعد المحاولة.');
-              }
-              imaApi.initializeAdDisplayContainer();
-              imaApi.requestAds();
-              resolve();
-            } catch (e) {
-              reject(e);
-            }
-          });
-        });
-      }
+      // For VAST, ad loading is requested only from the "ads-loader" event
+      // above, after the plugin has created its internal AdsLoader.
 
       if (disposed) return;
       try {
