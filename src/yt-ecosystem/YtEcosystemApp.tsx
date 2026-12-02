@@ -161,6 +161,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
     adTitle: string;
     startedAt: number;
     requiredSeconds: number;
+    activeSeconds: number;
     adUrl: string | null;
     adCode: string | null;
   } | null>(null);
@@ -290,12 +291,52 @@ export const YtEcosystemApp: React.FC<Props> = ({
     });
   }, [user?.id, isAdmin, tab, refresh]);
 
-  // تشغيل المؤقت كل ثانية فقط أثناء وجود جلسة إعلان نشطة لتفادي إعادة التصيير المتكررة
+  // تحديث عداد فتح مرحلة التداول بشكل خفيف، بينما وقت الإعلان يُحسب من الخادم فقط.
   useEffect(() => {
-    const intervalMs = session ? 1000 : 30000;
-    const id = window.setInterval(() => setClockNow(Date.now()), intervalMs);
+    const id = window.setInterval(() => setClockNow(Date.now()), 30000);
     return () => window.clearInterval(id);
-  }, [session]);
+  }, []);
+
+  // نبضات الخادم تحتسب النشاط فقط عندما تكون صفحة التطبيق ظاهرة وفي المقدمة.
+  useEffect(() => {
+    if (!session) return;
+    let stopped = false;
+    const isPageActive = () => document.visibilityState === 'visible' && document.hasFocus();
+    const sendHeartbeat = async (active = isPageActive()) => {
+      try {
+        const result = await api.heartbeatAd(session.token, active);
+        if (stopped || !result?.success) return;
+        setSession((current) =>
+          current?.token === session.token
+            ? { ...current, activeSeconds: Number(result.active_seconds || 0) }
+            : current
+        );
+      } catch (error) {
+        if (!stopped && String((error as any)?.message || '').includes('SESSION_EXPIRED')) {
+          setSession((current) => current?.token === session.token ? null : current);
+          notify('انتهت صلاحية جلسة الإعلان. ابدأ جلسة جديدة.', 'error');
+        }
+      }
+    };
+    const handleVisibility = () => { void sendHeartbeat(isPageActive()); };
+    const handleBlur = () => { void sendHeartbeat(false); };
+    const handleFocus = () => { void sendHeartbeat(isPageActive()); };
+    const interval = window.setInterval(() => { void sendHeartbeat(isPageActive()); }, 4000);
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('blur', handleBlur);
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('pagehide', handleBlur);
+    void sendHeartbeat(isPageActive());
+    return () => {
+      stopped = true;
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('pagehide', handleBlur);
+      void api.heartbeatAd(session.token, false).catch(() => {});
+    };
+  }, [session?.token, api, notify]);
 
   const tradingLocked = !!phase?.is_trading_locked;
   const remainingSeconds = Math.max(
@@ -306,12 +347,8 @@ export const YtEcosystemApp: React.FC<Props> = ({
     (remainingSeconds % 86400) / 3600
   )}س · ${Math.floor((remainingSeconds % 3600) / 60)}د`;
 
-  // عداد الجلسة النشطة للإعلان في الوقت الفعلي
-  const sessionElapsedSec = session ? Math.floor((clockNow - session.startedAt) / 1000) : 0;
-  const sessionRemainingSec = session ? Math.max(0, session.requiredSeconds - sessionElapsedSec) : 0;
-  const sessionProgressPct = session
-    ? Math.min(100, Math.round((sessionElapsedSec / Math.max(1, session.requiredSeconds)) * 100))
-    : 0;
+  // لا يُستخدم وقت الجهاز أو العدّاد المرئي لتحديد أهلية المكافأة.
+  const sessionReady = Boolean(session && session.activeSeconds >= session.requiredSeconds);
 
   const run = async (
     fn: () => Promise<any>,
@@ -456,11 +493,12 @@ export const YtEcosystemApp: React.FC<Props> = ({
         adTitle: ad.title,
         startedAt: now,
         requiredSeconds: Number(result.required_seconds || ad.duration_seconds || 10),
+        activeSeconds: 0,
         adUrl: result.ad_url,
         adCode: result.ad_code
       });
       if (purpose === 'liquidation') setLiquidationToken('');
-      notify(`بدأت جلسة "${ad.title}" — انتظر ${result.required_seconds || ad.duration_seconds} ثانية ثم استلم المكافأة.`, 'info');
+      notify('بدأت جلسة الإعلان. يرجى إبقاء التطبيق مفتوحاً ونشطاً حتى يتم تأكيد الزيارة.', 'info');
     } catch (e) {
       if (openedWindow) openedWindow.close();
       notify(msg(e), 'error');
@@ -484,7 +522,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
     const matchedAd = ads.find((a) => a.id === currentSession.adId);
     const result = await run(
       () => api.verifyAd(currentSession.token),
-      'تم التحقق من الإعلان وإضافة المكافأة إلى رصيدك!',
+      'تم تأكيد الزيارة وإضافة المكافأة إلى رصيدك بنجاح.',
       {
         scope: 'mining',
         lockKey: 'verify_ad',
@@ -1011,22 +1049,16 @@ export const YtEcosystemApp: React.FC<Props> = ({
               {/* شريط الجلسة الإعلانية النشطة (يظهر فوراً عند بدء أي إعلان) */}
               {session && (
                 <div className="tsk-card rounded-3xl border-2 border-amber-400/70 p-4 shadow-[0_0_30px_rgba(245,158,11,0.2)]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 text-xs font-black text-amber-300">
-                      <Loader2 size={15} className="animate-spin" /> جلسة تعدين إعلانية نشطة
-                    </span>
-                    <span className="rounded-lg bg-amber-500/20 px-2.5 py-0.5 font-mono text-xs font-black text-amber-200">
-                      {sessionRemainingSec > 0 ? `${sessionRemainingSec}s` : 'جاهز ✓'}
-                    </span>
+                  <div className="flex items-center gap-2 text-xs font-black text-amber-300">
+                    <Loader2 size={15} className="animate-spin" />
+                    {sessionReady ? 'اكتملت الزيارة وجارٍ تأكيد المكافأة' : 'جاري مراجعة صحة الدخول للرابط وتأكيد الزيارة...'}
                   </div>
                   <p className="mt-1 text-xs font-bold text-white">{session.adTitle}</p>
-
-                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
-                    <div
-                      className="h-full bg-gradient-to-l from-[#FDE68A] via-[#D4AF37] to-[#F59E0B] transition-all duration-500"
-                      style={{ width: `${sessionProgressPct}%` }}
-                    />
-                  </div>
+                  <p className="mt-2 text-[11px] leading-6 text-slate-300">
+                    {sessionReady
+                      ? 'تم تسجيل مدة النشاط المطلوبة. يمكنك الآن طلب التحقق من المكافأة.'
+                      : 'يُحتسب النشاط أثناء بقاء التطبيق ظاهراً وفي المقدمة فقط، ويتوقف عند مغادرته أو فقدان التركيز.'}
+                  </p>
 
                   {session.adCode && (
                     <iframe
@@ -1050,15 +1082,15 @@ export const YtEcosystemApp: React.FC<Props> = ({
                       </a>
                     )}
                     <button
-                      disabled={busy || sessionRemainingSec > 0}
+                      disabled={busy || !sessionReady}
                       onClick={verifyAd}
                       className="tsk-gold-btn flex-1 rounded-xl py-2.5 text-xs"
                     >
-                      {sessionRemainingSec > 0
-                        ? `انتظر (${sessionRemainingSec}ث)...`
-                        : session.purpose === 'liquidation'
-                        ? 'تأكيد إعلان التسييل ✓'
-                        : 'استلام المكافأة الآن ✓'}
+                      {sessionReady
+                        ? session.purpose === 'liquidation'
+                          ? 'تأكيد إعلان التسييل ✓'
+                          : 'استلام المكافأة الآن ✓'
+                        : 'جارٍ تأكيد الزيارة...'}
                     </button>
                   </div>
                 </div>
