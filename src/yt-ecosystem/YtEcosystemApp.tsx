@@ -1056,7 +1056,9 @@ export const YtEcosystemApp: React.FC<Props> = ({
                 <div className="tsk-card rounded-3xl border-2 border-amber-400/70 p-4 shadow-[0_0_30px_rgba(245,158,11,0.2)]">
                   <div className="flex items-center gap-2 text-xs font-black text-amber-300">
                     <Loader2 size={15} className="animate-spin" />
-                    {sessionReady ? 'اكتملت الزيارة وجارٍ تأكيد المكافأة' : 'جاري مراجعة صحة الدخول للرابط وتأكيد الزيارة...'}
+                    {session.adType === 'video'
+                      ? session.playbackCompleted ? 'اكتملت مشاهدة الفيديو — جارٍ التحقق من المكافأة' : 'مشاهدة الفيديو قيد التنفيذ'
+                      : sessionReady ? 'اكتملت الزيارة وجارٍ تأكيد المكافأة' : 'جاري مراجعة صحة الدخول للرابط وتأكيد الزيارة...'}
                   </div>
                   <p className="mt-1 text-xs font-bold text-white">{session.adTitle}</p>
                   <p className="mt-2 text-[11px] leading-6 text-slate-300">
