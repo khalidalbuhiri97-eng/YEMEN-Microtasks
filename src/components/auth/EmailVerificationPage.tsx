@@ -59,7 +59,13 @@ async function processLegacyVerification(): Promise<VerifyResult> {
 
 export const EmailVerificationPage: React.FC<{ onGoHome: () => void }> = ({ onGoHome }) => {
   const emailFromUrl = useMemo(() => {
-    try { return new URLSearchParams(window.location.search).get('email') || ''; } catch { return ''; }
+    try {
+      const fromUrl = new URLSearchParams(window.location.search).get('email') || '';
+      if (fromUrl.trim()) return fromUrl.trim().toLowerCase();
+      return window.sessionStorage.getItem('yemen_task_pending_verification_email')?.trim().toLowerCase() || '';
+    } catch {
+      return '';
+    }
   }, []);
   const onGoHomeRef = useRef(onGoHome);
   useEffect(() => { onGoHomeRef.current = onGoHome; }, [onGoHome]);
@@ -133,6 +139,7 @@ export const EmailVerificationPage: React.FC<{ onGoHome: () => void }> = ({ onGo
         return;
       }
       setVerifiedEmail(result.email);
+      try { window.sessionStorage.removeItem('yemen_task_pending_verification_email'); } catch { /* ignore storage errors */ }
       setStatus('success');
       setMessage('تم تأكيد بريدك الإلكتروني وتسجيل دخولك بنجاح. سيتم تحويلك إلى الصفحة الرئيسية.');
       window.setTimeout(() => onGoHomeRef.current(), 1300);
