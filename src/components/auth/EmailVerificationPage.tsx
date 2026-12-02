@@ -105,6 +105,17 @@ export const EmailVerificationPage: React.FC<{ onGoHome: () => void }> = ({ onGo
     return () => { active = false; };
   }, [emailFromUrl]);
 
+  const resendCooldownKey = `yemen_task_otp_resend_after:${emailFromUrl.trim().toLowerCase()}`;
+
+  useEffect(() => {
+    if (!emailFromUrl) return;
+    try {
+      const resendAfter = Number(window.localStorage.getItem(resendCooldownKey) || 0);
+      const remaining = Math.ceil((resendAfter - Date.now()) / 1000);
+      if (remaining > 0) setCooldown(remaining);
+    } catch { /* ignore storage errors */ }
+  }, [emailFromUrl, resendCooldownKey]);
+
   useEffect(() => {
     if (cooldown <= 0) return;
     const timer = window.setTimeout(() => setCooldown(value => Math.max(0, value - 1)), 1000);
@@ -158,11 +169,19 @@ export const EmailVerificationPage: React.FC<{ onGoHome: () => void }> = ({ onGo
     try {
       const result = await api.resendVerificationEmail(verifiedEmail);
       setMessage(result?.message || 'تم طلب إرسال رمز تحقق جديد. افحص الوارد والرسائل غير المرغوب فيها.');
+      try { window.localStorage.setItem(resendCooldownKey, String(Date.now() + 60_000)); } catch { /* ignore storage errors */ }
       setCooldown(60);
       setToken('');
       setStatus('waiting');
     } catch (err: any) {
-      setMessage(err?.message || 'تعذر إرسال رمز التحقق حالياً. حاول لاحقاً.');
+      const resendError = err?.message || 'تعذر إرسال رمز التحقق حالياً. حاول لاحقاً.';
+      const waitMatch = String(resendError).match(/(\d+)\s*ثانية/);
+      const waitSeconds = waitMatch ? Math.max(1, Number(waitMatch[1])) : 0;
+      if (waitSeconds > 0) {
+        try { window.localStorage.setItem(resendCooldownKey, String(Date.now() + waitSeconds * 1000)); } catch { /* ignore storage errors */ }
+        setCooldown(waitSeconds);
+      }
+      setMessage(resendError);
       setStatus('error');
     } finally {
       setResending(false);
