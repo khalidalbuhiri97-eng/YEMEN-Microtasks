@@ -1,5 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Loader2, PlayCircle, RefreshCw } from 'lucide-react';
+import videojs from 'video.js';
+import 'videojs-contrib-ads';
+import 'videojs-ima';
+import 'video.js/dist/video-js.css';
+import 'videojs-contrib-ads/dist/videojs-contrib-ads.css';
+import 'videojs-ima/dist/videojs.ima.css';
 import type { MiningAdTemplate } from '../../types/index.ts';
 
 type VastEventName =
@@ -31,22 +37,27 @@ declare global {
 }
 
 const IMA_SDK_URL = 'https://imasdk.googleapis.com/js/sdkloader/ima3.js';
-let imaSdkPromise: Promise<any> | null = null;
+let imaSdkPromise: Promise<void> | null = null;
 
-function loadImaSdk(): Promise<any> {
-  if (typeof window === 'undefined') return Promise.reject(new Error('مشغل الإعلانات متاح داخل المتصفح فقط.'));
-  if (window.google?.ima) return Promise.resolve(window.google);
+function loadImaSdk(): Promise<void> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('مشغل الإعلانات متاح داخل المتصفح فقط.'));
+  }
+  if (window.google?.ima) return Promise.resolve();
 
   if (!imaSdkPromise) {
     imaSdkPromise = new Promise((resolve, reject) => {
       let script = document.querySelector<HTMLScriptElement>('script[data-yemen-ima-sdk="true"]');
       const onLoad = () => {
-        if (window.google?.ima) resolve(window.google);
-        else reject(new Error('تم تحميل مكتبة IMA لكن واجهة التشغيل غير متاحة.'));
+        if (window.google?.ima) resolve();
+        else {
+          imaSdkPromise = null;
+          reject(new Error('تم تحميل مكتبة IMA لكن واجهة التشغيل غير متاحة.'));
+        }
       };
       const onError = () => {
         imaSdkPromise = null;
-        reject(new Error('تعذر تحميل مكتبة تشغيل الإعلانات من Google IMA.'));
+        reject(new Error('تعذر تحميل مكتبة إعلانات Google IMA.'));
       };
 
       if (!script) {
@@ -58,8 +69,6 @@ function loadImaSdk(): Promise<any> {
         script.addEventListener('load', onLoad, { once: true });
         script.addEventListener('error', onError, { once: true });
         document.head.appendChild(script);
-      } else if (window.google?.ima) {
-        resolve(window.google);
       } else {
         script.addEventListener('load', onLoad, { once: true });
         script.addEventListener('error', onError, { once: true });
@@ -81,22 +90,18 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
   onEnsureTrackingStarted,
   onCompleteTracking,
 }) => {
-  const frameRef = useRef<HTMLDivElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const adContainerRef = useRef<HTMLDivElement | null>(null);
-  const displayContainerRef = useRef<any>(null);
-  const adsLoaderRef = useRef<any>(null);
-  const adsManagerRef = useRef<any>(null);
+  const videoElementRef = useRef<HTMLVideoElement | null>(null);
+  const playerRef = useRef<any>(null);
   const requestTimerRef = useRef<number | null>(null);
   const startedRef = useRef(false);
-  const displayInitializedRef = useRef(false);
-  const sentEventsRef = useRef<Set<string>>(new Set());
+  const sentEventsRef = useRef<Set<VastEventName>>(new Set());
   const callbacksRef = useRef({ onEmitVastEvent, onEnsureTrackingStarted, onCompleteTracking });
-  const [sdkReady, setSdkReady] = useState(false);
+  const [sdkReady, setSdkReady] = useState(!vastUrl);
   const [sdkError, setSdkError] = useState<string | null>(null);
-  const [status, setStatus] = useState<'ready' | 'loading' | 'playing' | 'complete' | 'fallback' | 'error'>('ready');
+  const [status, setStatus] = useState<'ready' | 'loading' | 'playing' | 'complete' | 'fallback' | 'fallback-playing' | 'error'>(
+    vastUrl ? 'ready' : 'fallback'
+  );
   const [errorMessage, setErrorMessage] = useState('');
-  const [fallbackVisible, setFallbackVisible] = useState(false);
 
   callbacksRef.current = { onEmitVastEvent, onEnsureTrackingStarted, onCompleteTracking };
 
@@ -113,139 +118,166 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
     await callbacksRef.current.onEmitVastEvent(eventName);
   };
 
+  const reportPlaybackFailure = (message: string) => {
+    clearRequestTimer();
+    setErrorMessage(message);
+    setStatus(fallbackVideoUrl ? 'fallback' : 'error');
+    void emitOnce('vast_error').catch(() => {});
+    const activePlayer = playerRef.current;
+    if (activePlayer && fallbackVideoUrl) {
+      try {
+        activePlayer.controls(true);
+        activePlayer.src({ src: fallbackVideoUrl, type: 'video/mp4' });
+      } catch {
+        // Keep the error state visible if the fallback cannot be initialized.
+      }
+    }
+  };
+
   useEffect(() => {
     let disposed = false;
-    let loader: any = null;
-    let displayContainer: any = null;
-    let manager: any = null;
+    let player: any = null;
 
-    const failPlayback = (message: string) => {
-      if (disposed) return;
-      clearRequestTimer();
-      setErrorMessage(message);
-      setStatus(fallbackVideoUrl ? 'fallback' : 'error');
-      setFallbackVisible(Boolean(fallbackVideoUrl));
-      emitOnce('vast_error');
-      try {
-        manager?.destroy();
-      } catch {
-        // The SDK may already have disposed the manager after an ad error.
-      }
-      manager = null;
-      adsManagerRef.current = null;
-    };
-
-    const onLoaderError = (event: any) => {
-      const detail = event?.getError?.()?.getMessage?.() || 'لم يرجع خادم الإعلان مادة فيديو قابلة للتشغيل.';
-      failPlayback(String(detail));
-    };
-
-    const onManagerLoaded = (event: any) => {
-      if (disposed || !videoRef.current) return;
-      clearRequestTimer();
-      try {
-        const settings = new window.google.ima.AdsRenderingSettings();
-        settings.restoreCustomPlaybackStateOnAdBreakComplete = true;
-        manager = event.getAdsManager(videoRef.current, settings);
-        adsManagerRef.current = manager;
-
-        const ima = window.google.ima;
-        manager.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, (adError: any) => {
-          const detail = adError?.getError?.()?.getMessage?.() || 'حدث خطأ أثناء تشغيل الإعلان.';
-          failPlayback(String(detail));
-        });
-        manager.addEventListener(ima.AdEvent.Type.IMPRESSION, () => emitOnce('vast_impression'));
-        manager.addEventListener(ima.AdEvent.Type.STARTED, () => {
-          startedRef.current = true;
-          setStatus('playing');
-          emitOnce('vast_start');
-        });
-        manager.addEventListener(ima.AdEvent.Type.FIRST_QUARTILE, () => emitOnce('vast_firstQuartile'));
-        manager.addEventListener(ima.AdEvent.Type.MIDPOINT, () => emitOnce('vast_midpoint'));
-        manager.addEventListener(ima.AdEvent.Type.THIRD_QUARTILE, () => emitOnce('vast_thirdQuartile'));
-        manager.addEventListener(ima.AdEvent.Type.COMPLETE, () => {
-          void (async () => {
-            await emitOnce('vast_complete');
-            if (!isPreview) await callbacksRef.current.onCompleteTracking();
-            setStatus('complete');
-          })();
-        });
-        manager.addEventListener(ima.AdEvent.Type.CLICK, () => emitOnce('vast_clickThrough'));
-        manager.addEventListener(ima.AdEvent.Type.ALL_ADS_COMPLETED, () => {
-          if (startedRef.current) setStatus('complete');
-        });
-
-        const width = Math.max(1, Math.min(maxWidth, frameRef.current?.clientWidth || maxWidth));
-        const height = Math.max(1, Math.min(maxHeight, frameRef.current?.clientHeight || maxHeight));
-        manager.init(width, height, ima.ViewMode.NORMAL);
-        manager.start();
-      } catch (error: any) {
-        failPlayback(error?.message || 'تعذر بدء مدير تشغيل الإعلان.');
-      }
-    };
-
-    if (!vastUrl) {
-      setSdkReady(true);
-      return () => {
-        disposed = true;
-      };
-    }
-
-    loadImaSdk()
-      .then((google) => {
-        if (disposed || !adContainerRef.current || !videoRef.current) return;
-        const ima = google.ima;
-        displayContainer = new ima.AdDisplayContainer(adContainerRef.current, videoRef.current);
-        loader = new ima.AdsLoader(displayContainer);
-        displayContainerRef.current = displayContainer;
-        adsLoaderRef.current = loader;
-        displayInitializedRef.current = false;
-        loader.addEventListener(ima.AdsManagerLoadedEvent.Type.ADS_MANAGER_LOADED, onManagerLoaded);
-        loader.addEventListener(ima.AdErrorEvent.Type.AD_ERROR, onLoaderError);
-        setSdkReady(true);
-      })
-      .catch((error: any) => {
-        if (!disposed) setSdkError(error?.message || 'تعذر تهيئة مشغل الإعلانات.');
+    const initializePlayer = () => {
+      if (disposed || !videoElementRef.current || playerRef.current) return;
+      player = videojs(videoElementRef.current, {
+        controls: !vastUrl,
+        autoplay: false,
+        preload: 'metadata',
+        responsive: true,
+        fluid: true,
+        playsinline: true,
+        controlBar: {
+          pictureInPictureToggle: false,
+        },
       });
+      playerRef.current = player;
+
+      if (vastUrl) {
+        try {
+          const imaPlayer = player as any;
+          imaPlayer.ima({
+            adTagUrl: vastUrl,
+            locale: 'ar',
+            showCountdown: true,
+            vastLoadTimeout: 15000,
+            numRedirects: 4,
+            adsRequest: {
+              linearAdSlotWidth: Math.max(1, Math.min(maxWidth, videoElementRef.current.clientWidth || maxWidth)),
+              linearAdSlotHeight: Math.max(1, Math.min(maxHeight, videoElementRef.current.clientHeight || maxHeight)),
+              nonLinearAdSlotWidth: Math.max(1, maxWidth),
+              nonLinearAdSlotHeight: Math.min(150, maxHeight),
+            },
+          });
+
+          const ima = window.google?.ima;
+          if (!ima) throw new Error('Google IMA SDK is not available.');
+
+          // videojs-ima exposes IMA AdEvents through player.ima.addEventListener().
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.IMPRESSION, () => void emitOnce('vast_impression'));
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.STARTED, () => {
+            startedRef.current = true;
+            clearRequestTimer();
+            setStatus('playing');
+            void emitOnce('vast_start');
+          });
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.FIRST_QUARTILE, () => void emitOnce('vast_firstQuartile'));
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.MIDPOINT, () => void emitOnce('vast_midpoint'));
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.THIRD_QUARTILE, () => void emitOnce('vast_thirdQuartile'));
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.COMPLETE, () => {
+            clearRequestTimer();
+            void (async () => {
+              await emitOnce('vast_complete');
+              if (!isPreview) await callbacksRef.current.onCompleteTracking();
+              setStatus('complete');
+            })().catch((error: any) => {
+              setErrorMessage(error?.message || 'تعذر تأكيد إكمال مشاهدة الإعلان.');
+              setStatus('error');
+            });
+          });
+          imaPlayer.ima.addEventListener(ima.AdEvent.Type.CLICK, () => void emitOnce('vast_clickThrough'));
+
+          player.on('ads-ad-started', () => {
+            startedRef.current = true;
+            clearRequestTimer();
+            setStatus('playing');
+          });
+          player.on('adslog', (event: any) => {
+            const adError = event?.data?.AdError;
+            if (adError) {
+              const message = adError?.getMessage?.() || adError?.message || 'لم تتمكن شبكة الإعلان من توفير فيديو قابل للتشغيل.';
+              reportPlaybackFailure(String(message));
+            }
+          });
+        } catch (error: any) {
+          setSdkError(error?.message || 'تعذر تهيئة إضافة Video.js للإعلانات.');
+        }
+      } else if (fallbackVideoUrl) {
+        player.src({ src: fallbackVideoUrl, type: 'video/mp4' });
+        player.controls(true);
+      }
+    };
+
+    if (vastUrl) {
+      loadImaSdk()
+        .then(() => {
+          if (disposed) return;
+          initializePlayer();
+          setSdkReady(true);
+        })
+        .catch((error: any) => {
+          if (!disposed) {
+            setSdkError(error?.message || 'تعذر تحميل مكتبة تشغيل الإعلانات.');
+            setStatus(fallbackVideoUrl ? 'fallback' : 'error');
+            // Keep the non-rewarded MP4 fallback playable even if the IMA SDK is blocked.
+            if (fallbackVideoUrl && !playerRef.current && videoElementRef.current) {
+              const fallbackPlayer = videojs(videoElementRef.current, {
+                controls: true,
+                autoplay: false,
+                preload: 'metadata',
+                responsive: true,
+                fluid: true,
+                playsinline: true,
+              });
+              playerRef.current = fallbackPlayer;
+              fallbackPlayer.src({ src: fallbackVideoUrl, type: 'video/mp4' });
+            }
+          }
+        });
+    } else {
+      initializePlayer();
+      setSdkReady(true);
+    }
 
     return () => {
       disposed = true;
       clearRequestTimer();
-      try {
-        manager?.destroy();
-        loader?.destroy();
-        displayContainer?.destroy();
-      } catch {
-        // Ignore SDK teardown errors during route changes.
+      if (playerRef.current) {
+        try {
+          playerRef.current.dispose();
+        } catch {
+          // Ignore teardown errors during navigation.
+        }
+        playerRef.current = null;
       }
-      adsManagerRef.current = null;
-      adsLoaderRef.current = null;
-      displayContainerRef.current = null;
-      displayInitializedRef.current = false;
     };
   }, [vastUrl, fallbackVideoUrl, maxHeight, maxWidth, isPreview]);
 
   const startAd = async () => {
-    if (!vastUrl || !sdkReady || !displayContainerRef.current || !adsLoaderRef.current) return;
-    if (status === 'loading' || status === 'playing') return;
+    const player = playerRef.current;
+    if (!player || !vastUrl || !sdkReady || status === 'loading' || status === 'playing') return;
 
     setStatus('loading');
     setErrorMessage('');
-    setFallbackVisible(false);
     startedRef.current = false;
     sentEventsRef.current = new Set();
 
-    // IMA requires initialize() to run directly from the user's tap on mobile.
-    // Do this before awaiting the server-side tracking request.
     try {
-      if (!displayInitializedRef.current) {
-        displayContainerRef.current.initialize();
-        displayInitializedRef.current = true;
-      }
+      // Video.js IMA requires this call to occur directly in the user's tap on mobile.
+      player.ima.initializeAdDisplayContainer();
     } catch (error: any) {
-      setErrorMessage(error?.message || 'تعذر تهيئة مساحة عرض الإعلان.');
+      setErrorMessage(error?.message || 'تعذر تهيئة مساحة عرض الإعلان على هذا الجهاز.');
       setStatus(fallbackVideoUrl ? 'fallback' : 'error');
-      setFallbackVisible(Boolean(fallbackVideoUrl));
       return;
     }
 
@@ -259,71 +291,51 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
     }
 
     try {
-      const ima = window.google.ima;
-      const request = new ima.AdsRequest();
-      request.adTagUrl = vastUrl;
-      request.linearAdSlotWidth = Math.max(1, frameRef.current?.clientWidth || maxWidth);
-      request.linearAdSlotHeight = Math.max(1, frameRef.current?.clientHeight || maxHeight);
-      request.nonLinearAdSlotWidth = request.linearAdSlotWidth;
-      request.nonLinearAdSlotHeight = Math.min(150, request.linearAdSlotHeight);
-      if (typeof request.setAdWillPlayMuted === 'function') request.setAdWillPlayMuted(true);
-      adsLoaderRef.current.requestAds(request);
-
+      // This is an ad-only slot: no content video is passed to IMA.
+      player.ima.setContentWithAdTag(null, vastUrl);
+      player.ima.requestAds();
       requestTimerRef.current = window.setTimeout(() => {
         if (!startedRef.current) {
-          setErrorMessage('لم يصل إعلان من الشبكة خلال المهلة المحددة.');
-          setStatus(fallbackVideoUrl ? 'fallback' : 'error');
-          setFallbackVisible(Boolean(fallbackVideoUrl));
-          emitOnce('vast_error');
+          reportPlaybackFailure('لم يصل إعلان من الشبكة خلال المهلة المحددة.');
         }
       }, 20000);
     } catch (error: any) {
-      setErrorMessage(error?.message || 'تعذر إرسال طلب الإعلان إلى الشبكة.');
-      setStatus(fallbackVideoUrl ? 'fallback' : 'error');
-      setFallbackVisible(Boolean(fallbackVideoUrl));
-      emitOnce('vast_error');
+      reportPlaybackFailure(error?.message || 'تعذر إرسال طلب الإعلان إلى الشبكة.');
     }
   };
 
   const playFallback = async () => {
-    if (!videoRef.current || !fallbackVideoUrl) return;
-    setFallbackVisible(true);
-    setStatus('fallback');
-    videoRef.current.src = fallbackVideoUrl;
+    const player = playerRef.current;
+    if (!player || !fallbackVideoUrl) return;
+    clearRequestTimer();
+    setStatus('fallback-playing');
+    player.controls(true);
+    player.src({ src: fallbackVideoUrl, type: 'video/mp4' });
     try {
-      await videoRef.current.play();
+      await player.play();
     } catch {
-      // Native controls remain available if autoplay is blocked.
+      // The Video.js controls remain available if autoplay is blocked.
     }
   };
-
-  const directVideoOnly = !vastUrl && Boolean(fallbackVideoUrl);
 
   return (
     <div className="rounded-xl bg-[#080B10] border border-white/10 overflow-hidden">
       <div
-        ref={frameRef}
         className="relative w-full bg-black"
         style={{ maxWidth: `${maxWidth}px`, height: `${Math.max(200, Math.min(maxHeight, 480))}px` }}
       >
         <video
-          ref={videoRef}
+          ref={videoElementRef}
+          className="video-js vjs-default-skin vjs-big-play-centered w-full h-full"
           playsInline
           preload="metadata"
-          controls={fallbackVisible || directVideoOnly}
-          className="absolute inset-0 w-full h-full object-contain bg-black"
-          src={fallbackVisible || directVideoOnly ? fallbackVideoUrl || undefined : undefined}
         />
-        <div
-          ref={adContainerRef}
-          className={`absolute inset-0 z-10 ${fallbackVisible || directVideoOnly ? 'hidden' : ''}`}
-        />
-        {!directVideoOnly && status !== 'playing' && status !== 'complete' && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/55 p-4 text-center">
+        {vastUrl && status !== 'playing' && status !== 'complete' && status !== 'fallback-playing' && (
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/70 p-4 text-center">
             {status === 'loading' ? (
               <>
                 <Loader2 className="w-8 h-8 animate-spin text-amber-400" />
-                <span className="text-xs font-bold text-white">جارٍ طلب إعلان فيديو حقيقي من الشبكة...</span>
+                <span className="text-xs font-bold text-white">جارٍ طلب إعلان فيديو من الشبكة...</span>
               </>
             ) : (
               <>
@@ -338,7 +350,9 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
                   {status === 'fallback' ? 'إعادة طلب إعلان من الشبكة' : 'تشغيل الإعلان'}
                 </button>
                 {sdkError && <span className="text-xs text-rose-300">{sdkError}</span>}
-                {(status === 'error' || status === 'fallback') && errorMessage && <span className="text-xs text-rose-300">{errorMessage}</span>}
+                {(status === 'error' || status === 'fallback') && errorMessage && (
+                  <span className="text-xs text-rose-300">{errorMessage}</span>
+                )}
                 {status === 'fallback' && fallbackVideoUrl && (
                   <button
                     type="button"
@@ -354,12 +368,12 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
           </div>
         )}
         {status === 'complete' && (
-          <div className="absolute inset-x-0 bottom-0 z-20 bg-black/70 px-3 py-2 text-center text-xs font-bold text-emerald-300">
+          <div className="absolute inset-x-0 bottom-0 z-40 bg-black/70 px-3 py-2 text-center text-xs font-bold text-emerald-300">
             اكتملت مشاهدة الإعلان
           </div>
         )}
-        {status === 'fallback' && !fallbackVideoUrl && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center gap-2 bg-black/80 p-4 text-center text-xs text-rose-300">
+        {status === 'error' && !fallbackVideoUrl && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center gap-2 bg-black/80 p-4 text-center text-xs text-rose-300">
             <AlertTriangle className="h-4 w-4" />
             {errorMessage || 'لا يتوفر إعلان فيديو حالياً.'}
           </div>
@@ -367,7 +381,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-[#0E131D] px-3 py-2">
         <span className="truncate text-[11px] text-gray-400">{template.sourceName || 'إعلان فيديو VAST'}</span>
-        <span className="text-[10px] text-gray-500" dir="ltr">Google IMA · VAST</span>
+        <span className="text-[10px] text-gray-500" dir="ltr">Video.js · IMA · VAST</span>
       </div>
     </div>
   );
