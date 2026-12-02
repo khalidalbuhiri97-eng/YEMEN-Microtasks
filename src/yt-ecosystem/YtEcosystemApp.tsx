@@ -1084,7 +1084,7 @@ export const YtEcosystemApp: React.FC<Props> = ({
                       srcDoc={session.adCode}
                       className="mt-3 h-40 w-full rounded-xl border border-amber-500/25 bg-white"
                     />
-                  )}
+                  ) : null}
 
                   <div className="mt-3 flex gap-2">
                     {session.adType !== 'video' && session.adUrl && (
