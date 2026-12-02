@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   Banknote,
   Building2,
+  CalendarDays,
   Calculator,
   CheckCircle2,
   Clock,
@@ -22,6 +23,7 @@ import {
   FileText,
   Image as ImageIcon,
   Megaphone,
+  MapPin,
   Play,
   Plus,
   RefreshCw,
@@ -479,9 +481,9 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header Strip (Mobile-first responsive stack) */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Megaphone className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -917,7 +919,7 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
                             <SecureImageView
                               storagePathOrUrl={advertiserLogoUrl}
                               alt="شعار المعلن"
-                              className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                              className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0 shadow-sm"
                             />
                             <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold truncate flex-1">
                               الشعار جاهز
@@ -1131,7 +1133,7 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-200 dark:divide-slate-800">
+          <div className="grid grid-cols-1 gap-3 p-3 sm:p-4">
             {campaigns.map((camp) => {
               const meta = getCampaignStatusLabel(camp.status);
               const busy = actionBusyId === camp.id;
@@ -1146,7 +1148,7 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
               return (
                 <div
                   key={camp.id}
-                  className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                  className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm transition-all duration-200 hover:border-emerald-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-emerald-900/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                 >
                   <div className="space-y-2 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -1187,13 +1189,13 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
                         />
                       )}
                       <div className="min-w-0">
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">{camp.title}</h3>
+                        <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">{camp.title}</h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">{camp.description}</p>
                       </div>
                     </div>
 
                     {/* Progress Bar */}
-                    <div className="max-w-md space-y-1">
+                    <div className="max-w-md space-y-1.5 rounded-xl bg-slate-50/80 p-3 dark:bg-slate-800/50">
                       <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                         <span>الإنجاز: {camp.approvedCount ?? 0} / {camp.slots}</span>
                         <span>{progressPct}%</span>
@@ -1203,10 +1205,10 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                      <span>الميزانية: {formatYer(camp.budgetUnits)} ر.ي</span>
+                    <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                      <span className="rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-slate-800/70">الميزانية: {formatYer(camp.budgetUnits)} ر.ي</span>
                       <span>·</span>
-                      <span>الرسوم: {formatYer(camp.feeUnits)} ر.ي</span>
+                      <span className="rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-slate-800/70">الرسوم: {formatYer(camp.feeUnits)} ر.ي</span>
                       <span>·</span>
                       <span className="font-bold text-slate-900 dark:text-white">
                         الإجمالي: {formatYer(camp.totalUnits)} ر.ي
