@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ImaVastVideoPlayer } from './ImaVastVideoPlayer.tsx';
 import type {
   AdCenterComfortSettings,
   AdTrackingSessionRecord,
@@ -1396,10 +1397,10 @@ export const MiningAdTemplateCard: React.FC<{
             />
           </div>
         ) : (
-          <TrackedVastVideoBox
+          <ImaVastVideoPlayer
             template={template}
-            videoSrc={safeMediaUrl}
             vastUrl={safeVastUrl}
+            fallbackVideoUrl={safeMediaUrl}
             maxHeight={h}
             maxWidth={w}
             isPreview={isPreview}
