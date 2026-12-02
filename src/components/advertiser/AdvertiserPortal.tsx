@@ -7,10 +7,12 @@ import { CampaignDetailsModal, CampaignInvoiceModal, getCampaignStatusLabel } fr
 import { SecureImageView } from '../common/SecureImageView.tsx';
 import { GeoLocationSelector, type GeoMultiValue } from '../common/GeoLocationSelector.tsx';
 import { TaskBuilderFields, TaskCardLivePreview } from '../tasks/TaskBuilderFields.tsx';
+import { OpenOfferWallsPreview } from '../home/OpenOfferWallsPreview.tsx';
 import { assertNoSensitiveSignupFields, inferTaskKindFromCategory, mapTaskKindToCategory, normalizeProofRequirements } from '../../../shared/taskMeta.ts';
 import { addMoney, calcPercentageYer, formatYer, mulMoney, roundYer6, subMoney } from '../../../shared/money.ts';
 import {
   AlertTriangle,
+  Banknote,
   Building2,
   Calculator,
   CheckCircle2,
@@ -44,8 +46,8 @@ const CATEGORIES: Array<{ value: TaskCategory; label: string }> = [
   { value: 'local_services', label: 'خدمات محلية' },
 ];
 
-const REWARD_PRESETS = [1, 5, 10, 25, 50, 100, 250, 500];
-const SLOTS_PRESETS = [50, 100, 250, 500];
+const REWARD_PRESETS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2.5, 5, 10, 25, 50, 100, 250, 500];
+const SLOTS_PRESETS = [1, 5, 10, 25, 50, 100, 250, 500];
 
 async function compressLogoToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -82,6 +84,17 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
   const [walletBalance, setWalletBalance] = useState<number>(wallet?.availableBalance || 0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [fundingAccounts, setFundingAccounts] = useState<any[]>([]);
+  const [depositHistory, setDepositHistory] = useState<any[]>([]);
+  const [depositAmount, setDepositAmount] = useState('1000');
+  const [depositAccountId, setDepositAccountId] = useState('');
+  const [depositReference, setDepositReference] = useState('');
+  const [depositName, setDepositName] = useState('');
+  const [depositPhone, setDepositPhone] = useState('');
+  const [depositNotes, setDepositNotes] = useState('');
+  const [depositReceipt, setDepositReceipt] = useState<File | null>(null);
+  const [depositBusy, setDepositBusy] = useState(false);
+  const [depositLoading, setDepositLoading] = useState(false);
 
   // Create campaign form state
   const [showCreateForm, setShowCreateForm] = useState(true);
@@ -161,6 +174,29 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
       setWalletBalance(wallet.availableBalance);
     }
   }, [wallet?.availableBalance]);
+
+  const loadAdvertiserFunding = async () => {
+    if (user?.role !== 'advertiser') return;
+    setDepositLoading(true);
+    try {
+      const [accountsRes, depositsRes] = await Promise.all([
+        api.getAdvertiserExternalAccounts(),
+        api.getAdvertiserDeposits(),
+      ]);
+      const accounts = Array.isArray(accountsRes?.accounts) ? accountsRes.accounts : [];
+      setFundingAccounts(accounts);
+      setDepositHistory(Array.isArray(depositsRes?.deposits) ? depositsRes.deposits : []);
+      setDepositAccountId((current) => current || accounts[0]?.id || '');
+    } catch (err: any) {
+      showToast(err?.message || 'تعذر تحميل حسابات الشحن وسجل الإيداعات.', 'error');
+    } finally {
+      setDepositLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user?.role === 'advertiser') void loadAdvertiserFunding();
+  }, [user?.id, user?.role]);
 
   // Live instant cost breakdown
   const costBreakdown = useMemo(() => {
@@ -243,6 +279,56 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
     } finally {
       setIsUploadingLogo(false);
       e.target.value = '';
+    }
+  };
+
+  const handleAdvertiserDeposit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amount = roundYer6(depositAmount);
+    if (!depositAccountId || !Number.isFinite(amount) || amount <= 0 || !depositReference.trim() || !depositReceipt) {
+      showToast('اختر حساب التحصيل وأدخل مبلغاً صحيحاً ورقم الإيصال وأرفق صورة أو PDF للإيداع.', 'error');
+      return;
+    }
+    if (depositReceipt.size > 5 * 1024 * 1024) {
+      showToast('يجب ألا يتجاوز حجم الإيصال 5 ميجابايت.', 'error');
+      return;
+    }
+    setDepositBusy(true);
+    try {
+      const upload = await api.getAdvertiserDepositReceiptUploadUrl({
+        fileName: depositReceipt.name,
+        contentType: depositReceipt.type || 'application/octet-stream',
+        fileSize: depositReceipt.size,
+      });
+      if (!upload?.signedUrl || !upload?.path) throw new Error('تعذر تجهيز رفع إيصال الإيداع.');
+      const uploaded = await fetch(upload.signedUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': depositReceipt.type || 'application/octet-stream' },
+        body: depositReceipt,
+      });
+      if (!uploaded.ok) throw new Error('فشل رفع إيصال الإيداع.');
+      await api.createAdvertiserDeposit({
+        externalAccountId: depositAccountId,
+        amountUnits: amount,
+        referenceNumber: depositReference.trim(),
+        receiptUrl: upload.path,
+        depositorName: depositName.trim() || undefined,
+        depositorPhone: depositPhone.trim() || undefined,
+        notes: depositNotes.trim() || undefined,
+      });
+      showToast('تم إرسال طلب شحن رصيد المعلن للمراجعة. سيضاف الرصيد بعد اعتماد الإيداع محاسبياً.', 'success');
+      setDepositReference('');
+      setDepositName('');
+      setDepositPhone('');
+      setDepositNotes('');
+      setDepositReceipt(null);
+      const input = document.getElementById('advertiser-deposit-receipt') as HTMLInputElement | null;
+      if (input) input.value = '';
+      await Promise.all([loadAdvertiserFunding(), loadData(), refreshWallet()]);
+    } catch (err: any) {
+      showToast(err?.message || 'تعذر تسجيل طلب شحن الرصيد.', 'error');
+    } finally {
+      setDepositBusy(false);
     }
   };
 
@@ -428,6 +514,44 @@ export const AdvertiserPortal: React.FC<AdvertiserPortalProps> = ({ onNavigateWa
           )}
         </div>
       </div>
+
+      {/* Advertiser wallet funding: uses the existing external-account and ledger approval workflow */}
+      <section className="overflow-hidden rounded-2xl border border-emerald-200 bg-white dark:border-emerald-900/60 dark:bg-slate-900">
+        <div className="flex items-center gap-3 border-b border-slate-100 bg-emerald-50/70 p-4 dark:border-slate-800 dark:bg-emerald-950/20">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-sm dark:bg-slate-800 dark:text-emerald-300"><Banknote className="h-5 w-5" /></span>
+          <div><h2 className="text-sm font-extrabold text-slate-900 dark:text-white">شحن رصيد حساب المعلن</h2><p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">حوّل إلى أحد حسابات التحصيل المعتمدة، ثم أرسل بيانات الإيداع وإيصال التحويل للمراجعة.</p></div>
+        </div>
+        <div className="grid gap-4 p-4 lg:grid-cols-[1.1fr_0.9fr]">
+          <form onSubmit={handleAdvertiserDeposit} className="space-y-3">
+            <div className="space-y-1"><label className="text-xs font-semibold text-slate-700 dark:text-slate-300">حساب البنك أو التحصيل</label>
+              <select value={depositAccountId} onChange={(e) => setDepositAccountId(e.target.value)} disabled={depositLoading || fundingAccounts.length === 0} required className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                <option value="">اختر حساب التحصيل</option>
+                {fundingAccounts.map((account) => <option key={account.id} value={account.id}>{account.accountName} · {account.providerName} · {account.accountNumber}</option>)}
+              </select>
+              {fundingAccounts.length === 0 && !depositLoading && <p className="text-[11px] text-amber-700 dark:text-amber-300">لا توجد حالياً حسابات تحصيل مفعّلة للمعلنين. ستظهر هنا بعد إضافتها من الإدارة بنطاق المعلنين.</p>}
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1"><label className="text-xs font-semibold text-slate-700 dark:text-slate-300">مبلغ الشحن (ر.ي)</label><input type="number" min="0.000001" step="any" required value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white" placeholder="أدخل أي مبلغ" /></div>
+              <div className="space-y-1"><label className="text-xs font-semibold text-slate-700 dark:text-slate-300">الرقم المرجعي للتحويل</label><input required value={depositReference} onChange={(e) => setDepositReference(e.target.value)} className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white" placeholder="رقم الإيصال أو العملية" /></div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1"><label className="text-xs font-semibold text-slate-700 dark:text-slate-300">اسم المودع (اختياري)</label><input value={depositName} onChange={(e) => setDepositName(e.target.value)} className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></div>
+              <div className="space-y-1"><label className="text-xs font-semibold text-slate-700 dark:text-slate-300">رقم هاتف المودع (اختياري)</label><input value={depositPhone} onChange={(e) => setDepositPhone(e.target.value)} className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></div>
+            </div>
+            <div className="space-y-1"><label className="text-xs font-semibold text-slate-700 dark:text-slate-300">إيصال التحويل (صورة أو PDF، حتى 5MB)</label><input id="advertiser-deposit-receipt" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" required onChange={(e) => setDepositReceipt(e.target.files?.[0] || null)} className="block min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 p-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></div>
+            <div className="space-y-1"><label className="text-xs font-semibold text-slate-700 dark:text-slate-300">ملاحظات (اختياري)</label><textarea rows={2} value={depositNotes} onChange={(e) => setDepositNotes(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></div>
+            <button type="submit" disabled={depositBusy || depositLoading || fundingAccounts.length === 0} className="min-h-[46px] w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">{depositBusy ? 'جارٍ إرسال طلب الشحن...' : 'إرسال طلب شحن الرصيد'}</button>
+            <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">لا يُضاف الرصيد بمجرد إرسال الإشعار؛ تتم مطابقته واعتماده من الإدارة ثم يُسجّل تلقائياً في دفتر الأستاذ ومحفظة المعلن.</p>
+          </form>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between"><h3 className="text-xs font-bold text-slate-800 dark:text-slate-200">سجل طلبات الشحن</h3><button type="button" onClick={() => void loadAdvertiserFunding()} disabled={depositLoading} className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">تحديث</button></div>
+            {depositLoading ? <p className="py-6 text-center text-xs text-slate-500">جارٍ تحميل السجل...</p> : depositHistory.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-center text-xs text-slate-500 dark:bg-slate-800">لا توجد طلبات شحن حتى الآن.</p> : <div className="max-h-72 space-y-2 overflow-y-auto">{depositHistory.map((deposit) => <div key={deposit.id} className="rounded-xl border border-slate-100 p-3 dark:border-slate-800"><div className="flex items-center justify-between gap-2"><span className="font-mono text-sm font-bold text-slate-900 dark:text-white">{formatYer(deposit.amountUnits)} ر.ي</span><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${deposit.status === 'approved' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : deposit.status === 'rejected' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'}`}>{deposit.status === 'approved' ? 'معتمد' : deposit.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}</span></div><p className="mt-1 text-[10px] text-slate-500">مرجع: {deposit.referenceNumber} · {deposit.createdAt ? new Date(deposit.createdAt).toLocaleDateString('ar') : ''}</p>{deposit.rejectionReason && <p className="mt-1 text-[10px] text-rose-600">سبب الرفض: {deposit.rejectionReason}</p>}</div>)}</div>}
+          </div>
+        </div>
+      </section>
+
+      {/* External offer walls: same live preview component used in user home */}
+      <OpenOfferWallsPreview compact />
 
       {/* Pending Approval Block Banner */}
       {!isApprovedAdvertiser && (
