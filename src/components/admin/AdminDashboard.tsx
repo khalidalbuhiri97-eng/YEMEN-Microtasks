@@ -77,6 +77,7 @@ export const AdminDashboard: React.FC = () => {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [campaigns, setCampaigns] = useState<CampaignItem[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
+  const [activeTodayCount, setActiveTodayCount] = useState(0);
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -162,6 +163,7 @@ export const AdminDashboard: React.FC = () => {
       if (tasksRes?.tasks) setTasks(tasksRes.tasks);
       if (campsRes?.campaigns) setCampaigns(campsRes.campaigns);
       if (usersRes?.users) setUsersList(usersRes.users);
+      if (Number.isFinite(Number(usersRes?.activeTodayCount))) setActiveTodayCount(Number(usersRes.activeTodayCount));
       if (setRes?.settings) setSettings(setRes.settings);
       if (treasuryRes?.treasury) setTreasury(treasuryRes.treasury);
     } catch (err) {
@@ -1594,6 +1596,14 @@ export const AdminDashboard: React.FC = () => {
             </select>
           </div>
 
+          <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+            <div>
+              <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300">المستخدمون النشطون اليوم</div>
+              <div className="mt-1 text-[10px] text-emerald-700/80 dark:text-emerald-400/80">حسب آخر ظهور مسجل بتوقيت اليمن</div>
+            </div>
+            <div className="text-2xl font-black tabular-nums text-emerald-700 dark:text-emerald-300">{activeTodayCount}</div>
+          </div>
+
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs">
@@ -1602,6 +1612,7 @@ export const AdminDashboard: React.FC = () => {
                     <th className="py-3 px-4">الاسم والبيانات</th>
                     <th className="py-3 px-4">الموقع الجغرافي</th>
                     <th className="py-3 px-4">رقم الهاتف</th>
+                    <th className="py-3 px-4">آخر ظهور / دخول</th>
                     <th className="py-3 px-4 font-mono">الرصيد المتاح</th>
                     <th className="py-3 px-4 font-mono">الرصيد المعلق</th>
                     <th className="py-3 px-4">المهام المنجزة</th>
@@ -1635,6 +1646,14 @@ export const AdminDashboard: React.FC = () => {
                         {u.countryFlag ? `${u.countryFlag} ` : ''}{u.locationPath || u.city || '—'}
                       </td>
                       <td className="py-3 px-4 font-mono">{u.phone}</td>
+                      <td className="py-3 px-4 min-w-[150px]">
+                        <div className="font-semibold text-slate-700 dark:text-slate-200">
+                          {u.lastSeenAt ? new Date(u.lastSeenAt).toLocaleString('ar-YE', { dateStyle: 'short', timeStyle: 'short' }) : 'لا يوجد نشاط مسجل'}
+                        </div>
+                        <div className="mt-1 text-[10px] text-slate-400">
+                          {u.lastSignInAt ? `آخر دخول: ${new Date(u.lastSignInAt).toLocaleString('ar-YE', { dateStyle: 'short', timeStyle: 'short' })}` : 'لا يوجد سجل دخول'}
+                        </div>
+                      </td>
                       <td className="py-3 px-4 font-mono font-bold text-emerald-600 tabular-nums">
                         {formatYer(u.wallet?.availableBalance ?? 0)} ر.ي
                       </td>
