@@ -442,6 +442,13 @@ const TrackedVastVideoBox: React.FC<{
           setResolvedMediaUrl(null);
           setNonLinearImageUrl(parsed.nonLinearImageUrl);
           setNonLinearDurationSec(parsed.durationSec || 30);
+        } else if (videoSrc) {
+          // A valid VAST response can still contain no playable creative (no-fill,
+          // unsupported creative, or an empty response). In that case, play the
+          // configured direct MP4 instead of showing XML/parser errors to users.
+          setResolvedMediaUrl(videoSrc);
+          setNonLinearImageUrl(null);
+          setVastError(null);
         } else {
           setVastError(parsed.errorMessage || 'تعذر تشغيل إعلان VAST.');
           if (!isPreview) {
