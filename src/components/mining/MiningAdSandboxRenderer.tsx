@@ -689,9 +689,18 @@ const TrackedVastVideoBox: React.FC<{
           ref={videoRef}
           src={embed.src}
           controls
+          autoPlay
           muted={isMuted}
           playsInline
-          preload="metadata"
+          preload="auto"
+          onCanPlay={() => {
+            const player = videoRef.current;
+            if (player && player.paused && isMuted) {
+              void player.play().catch(() => {
+                // Some browsers still require a user gesture; native controls remain available.
+              });
+            }
+          }}
           onPlay={() => void handleVideoPlay()}
           onTimeUpdate={handleTimeUpdate}
           onEnded={handleEnded}
