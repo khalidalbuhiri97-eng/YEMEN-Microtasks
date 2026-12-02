@@ -130,7 +130,6 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
       emitOnce('vast_error');
       if (player && fallbackVideoUrl) {
         try {
-          player.ima?.destroy?.();
           player.controls(true);
           player.src({ src: fallbackVideoUrl, type: 'video/mp4' });
         } catch {
@@ -211,7 +210,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
             setStatus('playing');
           });
           player.on('adserror', (event: any) => {
-            const message = event?.data?. AdError?.getMessage?.() || 'لم تتمكن شبكة الإعلان من توفير فيديو قابل للتشغيل.';
+            const message = 'لم تتمكن شبكة الإعلان من توفير فيديو قابل للتشغيل.';
             failPlayback(String(message));
           });
         } catch (error: any) {
