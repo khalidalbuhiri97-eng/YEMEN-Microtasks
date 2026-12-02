@@ -281,13 +281,9 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
     }
 
     try {
+      // This is an ad-only slot: no content video is passed to IMA.
+      player.ima.setContentWithAdTag(null, vastUrl, false);
       player.ima.requestAds();
-      const playResult = player.play();
-      if (playResult && typeof playResult.catch === 'function') {
-        playResult.catch((error: any) => {
-          if (!startedRef.current) failPlayback(error?.message || 'رفض المتصفح تشغيل الإعلان.');
-        });
-      }
       requestTimerRef.current = window.setTimeout(() => {
         if (!startedRef.current) {
           failPlayback('لم يصل إعلان من الشبكة خلال المهلة المحددة.');
