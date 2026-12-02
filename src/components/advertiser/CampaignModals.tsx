@@ -105,7 +105,7 @@ export const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-2xl max-h-[92vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
+        className="w-full sm:max-w-2xl max-h-[92vh] bg-white dark:bg-slate-900 rounded-t-[1.75rem] sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile grab handle */}
@@ -151,7 +151,7 @@ export const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
+              <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">الظهور أمام المستخدمين:</div>
                 <div className="flex items-center gap-2.5">
                   {!campaign.hideAdvertiserName && campaign.advertiserLogoUrl ? (
@@ -237,7 +237,7 @@ export const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
           </div>
 
           {/* Cost & Escrow Summary */}
-          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-slate-900 dark:text-white">ملخص التكلفة والضمان المالي</span>
               <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
@@ -446,7 +446,7 @@ export const CampaignInvoiceModal: React.FC<CampaignInvoiceModalProps> = ({
           </div>
 
           {/* Line Items */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
             <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100">
               ملخص بنود فاتورة الحملة: {campaign.title}
             </div>
