@@ -107,9 +107,9 @@ export const EmailVerificationPage: React.FC<{ onGoHome: () => void }> = ({ onGo
 
   const verifyCode = async () => {
     const cleanEmail = verifiedEmail.trim().toLowerCase();
-    const cleanToken = token.replace(/\\D/g, '').slice(0, 6);
+    const cleanToken = token.replace(/\D/g, '').slice(0, 6);
     if (!cleanEmail) { setMessage('البريد الإلكتروني غير موجود. ارجع إلى التسجيل وأعد المحاولة.'); return; }
-    if (!/^\\d{6}$/.test(cleanToken)) { setMessage('أدخل رمز التحقق المكوّن من 6 أرقام.'); return; }
+    if (!/^\d{6}$/.test(cleanToken)) { setMessage('أدخل رمز التحقق المكوّن من 6 أرقام.'); return; }
     if (verifying) return;
     setVerifying(true);
     setStatus('verifying');
@@ -186,7 +186,7 @@ export const EmailVerificationPage: React.FC<{ onGoHome: () => void }> = ({ onGo
             {verifiedEmail && <div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-3 text-center"><div className="text-[11px] text-slate-500 mb-1">أرسلنا الرمز إلى</div><div dir="ltr" className="font-semibold text-sm break-all">{verifiedEmail}</div></div>}
             {status !== 'success' && <>
               <label htmlFor="email-verification-code" className="block text-sm font-bold">رمز التحقق (6 أرقام)</label>
-              <input id="email-verification-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={token} onChange={e => setToken(e.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="000000" dir="ltr" className="w-full text-center tracking-[0.55em] text-2xl font-black rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-4 outline-none focus:border-emerald-500" />
+              <input id="email-verification-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={token} onChange={e => setToken(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" dir="ltr" className="w-full text-center tracking-[0.55em] text-2xl font-black rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-4 outline-none focus:border-emerald-500" />
               <button type="button" onClick={verifyCode} disabled={busy || token.length !== 6 || !verifiedEmail} className="w-full rounded-xl py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold disabled:opacity-50 inline-flex justify-center items-center gap-2">{verifying ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}{verifying ? 'جارٍ التحقق...' : 'تأكيد الرمز وتسجيل الدخول'}</button>
               <div className="flex gap-2 items-start text-xs text-slate-500"><ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /><span>لا تشارك رمز التحقق مع أي شخص. إذا لم تجد الرسالة، افحص البريد غير المرغوب فيه.</span></div>
               {verifiedEmail && <button type="button" onClick={resend} disabled={resending || cooldown > 0} className="w-full rounded-xl py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-bold disabled:opacity-50 inline-flex justify-center items-center gap-2">{resending ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}{resending ? 'جارٍ إرسال الرمز...' : cooldown > 0 ? `إعادة الإرسال بعد ${cooldown} ثانية` : 'إعادة إرسال رمز التحقق'}</button>}
