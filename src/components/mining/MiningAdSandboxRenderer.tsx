@@ -388,6 +388,10 @@ const TrackedVastVideoBox: React.FC<{
     setVastTrackingUrls({});
     setVastClickUrl(sanitizeHttpHref(template.targetUrl));
 
+    // When an explicit MP4 asset is configured for this placement, play that
+    // media directly. A VAST endpoint is an XML document, not a playable video URL;
+    // fetching it first can leave the slot stuck on XML/proxy handling.
+    if (videoSrc) return;
     if (!vastUrl) return;
     let cancelled = false;
     setVastLoading(true);
