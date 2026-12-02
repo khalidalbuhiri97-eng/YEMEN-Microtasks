@@ -312,8 +312,6 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
     }
   };
 
-  const directVideoOnly = !vastUrl && Boolean(fallbackVideoUrl);
-
   return (
     <div className="rounded-xl bg-[#080B10] border border-white/10 overflow-hidden">
       <div
