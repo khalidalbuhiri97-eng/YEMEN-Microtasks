@@ -112,10 +112,10 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
     }
   };
 
-  const emitOnce = (eventName: VastEventName) => {
+  const emitOnce = async (eventName: VastEventName) => {
     if (isPreview || sentEventsRef.current.has(eventName)) return;
     sentEventsRef.current.add(eventName);
-    void callbacksRef.current.onEmitVastEvent(eventName).catch(() => {});
+    await callbacksRef.current.onEmitVastEvent(eventName);
   };
 
   useEffect(() => {
@@ -127,7 +127,7 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
       clearRequestTimer();
       setErrorMessage(message);
       setStatus(fallbackVideoUrl ? 'fallback' : 'error');
-      emitOnce('vast_error');
+      void emitOnce('vast_error').catch(() => {});
       if (player && fallbackVideoUrl) {
         try {
           player.controls(true);
@@ -179,29 +179,28 @@ export const ImaVastVideoPlayer: React.FC<ImaVastVideoPlayerProps> = ({
               const message = adError?.getError?.()?.getMessage?.() || 'تعذر تشغيل إعلان VAST.';
               failPlayback(String(message));
             });
-            manager.addEventListener(ima.AdEvent.Type.IMPRESSION, () => emitOnce('vast_impression'));
+            manager.addEventListener(ima.AdEvent.Type.IMPRESSION, () => void emitOnce('vast_impression'));
             manager.addEventListener(ima.AdEvent.Type.STARTED, () => {
               startedRef.current = true;
               clearRequestTimer();
               setStatus('playing');
               emitOnce('vast_start');
             });
-            manager.addEventListener(ima.AdEvent.Type.FIRST_QUARTILE, () => emitOnce('vast_firstQuartile'));
-            manager.addEventListener(ima.AdEvent.Type.MIDPOINT, () => emitOnce('vast_midpoint'));
-            manager.addEventListener(ima.AdEvent.Type.THIRD_QUARTILE, () => emitOnce('vast_thirdQuartile'));
+            manager.addEventListener(ima.AdEvent.Type.FIRST_QUARTILE, () => void emitOnce('vast_firstQuartile'));
+            manager.addEventListener(ima.AdEvent.Type.MIDPOINT, () => void emitOnce('vast_midpoint'));
+            manager.addEventListener(ima.AdEvent.Type.THIRD_QUARTILE, () => void emitOnce('vast_thirdQuartile'));
             manager.addEventListener(ima.AdEvent.Type.COMPLETE, () => {
               clearRequestTimer();
-              emitOnce('vast_complete');
-              if (!isPreview) {
-                void callbacksRef.current.onCompleteTracking().then(() => setStatus('complete')).catch((error: any) => {
-                  setErrorMessage(error?.message || 'تعذر تأكيد إكمال مشاهدة الإعلان.');
-                  setStatus('error');
-                });
-              } else {
+              void (async () => {
+                await emitOnce('vast_complete');
+                if (!isPreview) await callbacksRef.current.onCompleteTracking();
                 setStatus('complete');
-              }
+              })().catch((error: any) => {
+                setErrorMessage(error?.message || 'تعذر تأكيد إكمال مشاهدة الإعلان.');
+                setStatus('error');
+              });
             });
-            manager.addEventListener(ima.AdEvent.Type.CLICK, () => emitOnce('vast_clickThrough'));
+            manager.addEventListener(ima.AdEvent.Type.CLICK, () => void emitOnce('vast_clickThrough'));
           });
 
           player.on('ads-ad-started', () => {
