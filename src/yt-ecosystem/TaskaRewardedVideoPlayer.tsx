@@ -47,8 +47,13 @@ const loadSdk = (): Promise<void> => {
       if (settled) return;
       settled = true;
       window.clearTimeout(timeoutId);
-      if (window.google?.ima) resolve();
-      else finishWithError(new Error('تم تحميل ملف IMA لكن واجهة Google IMA غير متاحة.'));
+      if (window.google?.ima) {
+        settled = true;
+        window.clearTimeout(timeoutId);
+        resolve();
+      } else {
+        finishWithError(new Error('تم تحميل ملف IMA لكن واجهة Google IMA غير متاحة.'));
+      }
     };
 
     const finishWithError = (error: Error) => {
