@@ -2652,7 +2652,18 @@ app.get('/api/admin/users', adminMiddleware, async (_req: AuthenticatedRequest, 
         };
       })
     );
-    res.json({ users: usersWithWallets });
+    const adenDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Aden',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    const [year, month, day] = adenDate.split('-').map(Number);
+    const adenDayStart = new Date(Date.UTC(year, month - 1, day) - 3 * 60 * 60 * 1000);
+    const activeTodayCount = usersWithWallets.filter((u) =>
+      u.role === 'user' && u.lastSeenAt && new Date(u.lastSeenAt).getTime() >= adenDayStart.getTime()
+    ).length;
+    res.json({ users: usersWithWallets, activeTodayCount });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'فشل جلب المستخدمين من Supabase.' });
   }
