@@ -31,7 +31,7 @@ export const EmailVerificationBanner: React.FC<EmailVerificationBannerProps> = (
 
   const handleResend = async () => {
     if (!isOnline) {
-      showToast('يرجى الاتصال بالإنترنت لإعادة إرسال رابط التفعيل.', 'error');
+      showToast('يرجى الاتصال بالإنترنت لإعادة إرسال رمز التحقق.', 'error');
       return;
     }
     if (isSending || cooldownSec > 0) return;
@@ -39,7 +39,7 @@ export const EmailVerificationBanner: React.FC<EmailVerificationBannerProps> = (
     try {
       const res = await api.resendVerificationEmail(user.email);
       showToast(
-        res?.message || 'تم إرسال رابط التفعيل إلى بريدك الإلكتروني بنجاح. تحقق من صندوق الوارد والرسائل غير المرغوب فيها.',
+        res?.message || 'تم إرسال رمز التحقق إلى بريدك الإلكتروني. أدخله في صفحة التحقق لإكمال العملية.',
         'success'
       );
       setCooldownSec(60);
@@ -75,13 +75,13 @@ export const EmailVerificationBanner: React.FC<EmailVerificationBannerProps> = (
             حسابك بانتظار تأكيد البريد الإلكتروني
           </h3>
           <p className="text-[11px] sm:text-xs text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
-            يرجى تأكيد بريدك الإلكتروني{' '}
+            يرجى تأكيد بريدك الإلكتروني باستخدام رمز التحقق المرسل إلى{' '}
             {user.email ? (
               <strong className="font-mono" dir="ltr">
                 {user.email}
               </strong>
             ) : null}{' '}
-            عبر الرابط المرسل إليك {contextLabel}.
+            قبل {contextLabel}.
           </p>
         </div>
       </div>
@@ -99,7 +99,7 @@ export const EmailVerificationBanner: React.FC<EmailVerificationBannerProps> = (
               ? 'جاري الإرسال...'
               : cooldownSec > 0
               ? `إعادة الإرسال بعد ${cooldownSec} ث`
-              : 'إعادة إرسال رابط التفعيل'}
+              : 'إعادة إرسال رمز التحقق'}
           </span>
         </button>
 
