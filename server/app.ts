@@ -785,7 +785,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       const rawErrMsg = String(authErr?.message || '').toLowerCase();
       if (rawErrMsg.includes('email not confirmed') || rawErrMsg.includes('not confirmed')) {
         return res.status(403).json({
-          error: 'يجب تأكيد بريدك الإلكتروني أولاً عبر رابط التفعيل المرسل إليك قبل تسجيل الدخول.',
+          error: 'بريدك الإلكتروني غير مؤكد. أرسلنا لك رمز تحقق من 6 أرقام؛ أدخله لإكمال تسجيل الدخول.',
           code: 'EMAIL_NOT_VERIFIED',
         });
       }
@@ -886,14 +886,14 @@ app.post('/api/auth/resend-verification', async (req: Request, res: Response) =>
 
     if (resendErr) {
       return res.status(400).json({
-        error: resendErr.message || 'تعذر إرسال رسالة التفعيل في الوقت الحالي. حاول لاحقاً.',
+        error: resendErr.message || 'تعذر إرسال رمز التحقق في الوقت الحالي. حاول لاحقاً.',
       });
     }
 
     verificationResendCooldowns.set(targetEmail, nowMs);
     return res.json({
       success: true,
-      message: 'تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني. أدخله في صفحة التحقق لإكمال تسجيل الدخول.',
+      message: 'تم إرسال رمز تحقق جديد مكوّن من 6 أرقام إلى بريدك الإلكتروني. أدخله في صفحة التحقق لإكمال تسجيل الدخول.',
     });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || 'تعذر إعادة إرسال رمز التحقق.' });
