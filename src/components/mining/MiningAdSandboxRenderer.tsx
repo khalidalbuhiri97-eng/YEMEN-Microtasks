@@ -97,6 +97,27 @@ export const AD_FORMAT_LABELS: Record<MiningAdFormat, string> = {
   external_link: 'External Link (رابط خارجي)',
 };
 
+function isVastTagUrl(raw?: string | null): boolean {
+  const safe = sanitizeHttpHref(raw);
+  if (!safe) return false;
+  try {
+    const parsed = new URL(safe);
+    const host = parsed.hostname.toLowerCase();
+    const isAdNetworkHost =
+      host === 'magsrv.com' || host.endsWith('.magsrv.com') ||
+      host === 'exoclick.com' || host.endsWith('.exoclick.com') ||
+      host === 'exosrv.com' || host.endsWith('.exosrv.com');
+    return isAdNetworkHost && /vast(?:\.php)?$/i.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
+function safeVastClickThroughUrl(raw?: string | null): string | null {
+  const safe = sanitizeHttpHref(raw);
+  return safe && !isVastTagUrl(safe) ? safe : null;
+}
+
 export function sanitizeHttpHref(raw?: string | null): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
@@ -262,7 +283,7 @@ function parseVastXmlSafe(xmlText: string): ParsedVastResult {
 
     if (chosenMedia) {
       const clickNode = doc.querySelector('ClickThrough');
-      const clickThroughUrl = sanitizeHttpHref(clickNode?.textContent);
+      const clickThroughUrl = safeVastClickThroughUrl(clickNode?.textContent);
       const durationNode = doc.querySelector('Duration');
       return {
         kind: 'linear',
@@ -280,7 +301,7 @@ function parseVastXmlSafe(xmlText: string): ParsedVastResult {
     const nonLinearEl = doc.querySelector('NonLinear');
     if (nonLinearEl) {
       const staticImg = sanitizeHttpHref(nonLinearEl.querySelector('StaticResource')?.textContent);
-      const nlClick = sanitizeHttpHref(
+      const nlClick = safeVastClickThroughUrl(
         nonLinearEl.querySelector('NonLinearClickThrough')?.textContent ||
           doc.querySelector('ClickThrough')?.textContent
       );
@@ -369,7 +390,7 @@ const TrackedVastVideoBox: React.FC<{
   const [nonLinearDurationSec, setNonLinearDurationSec] = useState<number>(30);
   const [nonLinearPlaying, setNonLinearPlaying] = useState<boolean>(false);
   const [nonLinearElapsedSec, setNonLinearElapsedSec] = useState<number>(0);
-  const [vastClickUrl, setVastClickUrl] = useState<string | null>(sanitizeHttpHref(template.targetUrl));
+  const [vastClickUrl, setVastClickUrl] = useState<string | null>(safeVastClickThroughUrl(template.targetUrl));
   const [vastImpressionUrls, setVastImpressionUrls] = useState<string[]>([]);
   const [vastTrackingUrls, setVastTrackingUrls] = useState<Record<string, string[]>>({});
   const [vastError, setVastError] = useState<string | null>(null);
@@ -386,7 +407,7 @@ const TrackedVastVideoBox: React.FC<{
     setNonLinearElapsedSec(0);
     setVastImpressionUrls([]);
     setVastTrackingUrls({});
-    setVastClickUrl(sanitizeHttpHref(template.targetUrl));
+    setVastClickUrl(safeVastClickThroughUrl(template.targetUrl));
 
     // When an explicit MP4 asset is configured for this placement, play that
     // media directly. A VAST endpoint is an XML document, not a playable video URL;
@@ -836,9 +857,12 @@ export const MiningAdTemplateCard: React.FC<{
   const autoStartedRef = useRef<boolean>(false);
   const autoCompletedRef = useRef<boolean>(false);
 
-  const safeTargetUrl = useMemo(() => sanitizeHttpHref(template.targetUrl), [template.targetUrl]);
+  const safeTargetUrl = useMemo(() => safeVastClickThroughUrl(template.targetUrl), [template.targetUrl]);
   const safeMediaUrl = useMemo(() => sanitizeHttpHref(template.mediaUrl), [template.mediaUrl]);
-  const safeVastUrl = useMemo(() => sanitizeHttpHref(template.vastUrl), [template.vastUrl]);
+  const safeVastUrl = useMemo(
+    () => sanitizeHttpHref(template.vastUrl) || (isVastTagUrl(template.targetUrl) ? sanitizeHttpHref(template.targetUrl) : null),
+    [template.vastUrl, template.targetUrl]
+  );
   const sandboxSrcDoc = useMemo(
     () => buildMiningAdSrcDoc(template),
     [template.id, template.codeContent, template.templateType, template.width, template.height, template.sourceName]
