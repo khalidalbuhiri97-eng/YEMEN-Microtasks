@@ -328,13 +328,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // The email is also carried in the verification URL.
       }
 
-      // Signup normally sends the first message. This also covers cases where
-      // Supabase returned a session without sending the confirmation OTP.
-      try {
-        await api.resendVerificationEmail(verificationEmail);
-      } catch (resendError: any) {
-        console.warn('[AUTH_REGISTER] Initial OTP resend fallback:', resendError?.message || resendError);
-        // Continue to the verification page; the user can request another code there.
+      // With no session, Supabase signUp has already sent the confirmation OTP.
+      // Only request a resend when Supabase unexpectedly returned an unverified session.
+      if (res.token && !res?.requiresEmailConfirmation) {
+        try {
+          await api.resendVerificationEmail(verificationEmail);
+        } catch (resendError: any) {
+          console.warn('[AUTH_REGISTER] Initial OTP resend fallback:', resendError?.message || resendError);
+          // Continue to the verification page; the user can request another code there.
+        }
       }
 
       showToast('تم إنشاء حسابك. أدخل رمز التحقق المرسل إلى بريدك الإلكتروني.', 'info');
