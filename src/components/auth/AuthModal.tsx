@@ -98,7 +98,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
           return;
         }
         const cleanRegistrationEmail = email.trim().toLowerCase();
-        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanRegistrationEmail)) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanRegistrationEmail)) {
           throw new Error('يرجى إدخال بريد إلكتروني صحيح لاستلام رمز التحقق.');
         }
         const resolvedCity = geoSelection.lowestNameAr || geoSelection.pathTextAr || city || 'صنعاء';
