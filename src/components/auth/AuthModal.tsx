@@ -3,7 +3,7 @@ import { useAuth } from '../../context/AuthContext.tsx';
 import { api } from '../../api/client.ts';
 import { supabase, PASSWORD_RESET_REDIRECT_URL } from '../../api/supabase.ts';
 import { GeoLocationSelector, type GeoSingleValue } from '../common/GeoLocationSelector.tsx';
-import { X, Lock, Phone, User, Mail, ArrowRight, Shield, Eye, EyeOff, Building2, Send } from 'lucide-react';
+import { X, Lock, Phone, User, UserPlus, Mail, ArrowRight, Shield, Eye, EyeOff, Building2, Send } from 'lucide-react';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -485,7 +485,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
                     ? 'حفظ كلمة المرور الجديدة'
                     : (userType === 'advertiser' ? 'إنشاء حساب معلن جديد' : 'إنشاء الحساب وبدء الكسب')}
                 </span>
-                <ArrowRight className="w-4 h-4" />
+                {mode === 'register' ? <UserPlus className="w-5 h-5 shrink-0 text-white" aria-hidden="true" /> : <ArrowRight className="w-4 h-4" />}
               </>
             )}
           </button>

@@ -304,6 +304,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const register = async (payload: any) => {
     const res = await api.register(payload);
+    const verificationEmail = String(res?.user?.email || payload?.email || '').trim().toLowerCase();
+    const emailVerified = Boolean(res?.user?.emailVerified || res?.user?.emailConfirmedAt);
+
+    // A Supabase session can be returned even when the address is still unconfirmed
+    // (for example when project confirmation settings differ). Never treat that as
+    // a completed registration: route every unverified new account through OTP.
+    if (res?.requiresEmailConfirmation || !emailVerified) {
+      clearAuthToken();
+      await clearUserUiCache();
+      setUser(null);
+      setWallet(null);
+      setIsUsingOfflineSession(false);
+
+      if (!verificationEmail) {
+        showToast('تم إنشاء الحساب، لكن تعذر تحديد البريد الإلكتروني لفتح صفحة التحقق.', 'error');
+        return;
+      }
+
+      try {
+        window.sessionStorage.setItem('yemen_task_pending_verification_email', verificationEmail);
+      } catch {
+        // The email is also carried in the verification URL.
+      }
+
+      // With no session, Supabase signUp has already sent the confirmation OTP.
+      // Only request a resend when Supabase unexpectedly returned an unverified session.
+      if (res.token && !res?.requiresEmailConfirmation) {
+        try {
+          await api.resendVerificationEmail(verificationEmail);
+        } catch (resendError: any) {
+          console.warn('[AUTH_REGISTER] Initial OTP resend fallback:', resendError?.message || resendError);
+          // Continue to the verification page; the user can request another code there.
+        }
+      }
+
+      showToast('تم إنشاء حسابك. أدخل رمز التحقق المرسل إلى بريدك الإلكتروني.', 'info');
+      window.location.assign(`/verify-email?email=${encodeURIComponent(verificationEmail)}`);
+      return;
+    }
+
     if (res.token) {
       setAuthTokens(res.token, res.refreshToken);
       setUser(normalizePlatformOwner(res.user));
@@ -316,23 +356,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         window.dispatchEvent(new CustomEvent('kasb:auth_success', { detail: { user: normalizePlatformOwner(res.user) } }));
       }
       showToast('تم إنشاء وتفعيل حسابك بنجاح!', 'success');
-    } else {
-      clearAuthToken();
-      await clearUserUiCache();
-      showToast(res.message || 'تم إنشاء الحساب بنجاح. أدخل رمز التحقق المرسل إلى بريدك الإلكتروني.', 'info');
-      if (typeof window !== 'undefined') {
-        const verificationEmail = String(res?.user?.email || payload?.email || '').trim().toLowerCase();
-        if (!verificationEmail) {
-          showToast('تم إنشاء الحساب، لكن تعذر تحديد البريد الإلكتروني لفتح صفحة التحقق. أعد المحاولة أو تواصل مع الدعم.', 'error');
-          return;
-        }
-        try {
-          window.sessionStorage.setItem('yemen_task_pending_verification_email', verificationEmail);
-        } catch {
-          // The email is also carried in the verification URL.
-        }
-        window.location.assign(`/verify-email?email=${encodeURIComponent(verificationEmail)}`);
+      return;
+    }
+
+    clearAuthToken();
+    await clearUserUiCache();
+    showToast(res.message || 'تم إنشاء الحساب بنجاح. أدخل رمز التحقق المرسل إلى بريدك الإلكتروني.', 'info');
+    if (verificationEmail) {
+      try {
+        window.sessionStorage.setItem('yemen_task_pending_verification_email', verificationEmail);
+      } catch {
+        // The email is also carried in the verification URL.
       }
+      window.location.assign(`/verify-email?email=${encodeURIComponent(verificationEmail)}`);
+    } else {
+      showToast('تم إنشاء الحساب، لكن تعذر تحديد البريد الإلكتروني لفتح صفحة التحقق.', 'error');
     }
   };
 
