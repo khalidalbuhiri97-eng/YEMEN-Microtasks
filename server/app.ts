@@ -795,7 +795,13 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     totalSuccessfulOps++;
     lastSuccessfulConnectionTime = new Date().toISOString();
 
-    const baseProfile = (await supabaseDb.findUserById(authRes.user.id)) || {
+    // Profile and wallet are independent reads; fetch them concurrently to shorten login latency.
+    const [storedProfile, wallet] = await Promise.all([
+      supabaseDb.findUserById(authRes.user.id),
+      supabaseDb.getWallet(authRes.user.id),
+    ]);
+
+    const baseProfile = storedProfile || {
       id: authRes.user.id,
       fullName: authRes.user.user_metadata?.full_name || 'مستخدم',
       phone: authRes.user.user_metadata?.phone || '',
@@ -824,8 +830,6 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       emailVerified: Boolean(emailConfirmedAt) || isOwner,
       emailConfirmedAt,
     };
-
-    const wallet = await supabaseDb.getWallet(authRes.user.id);
     return res.json({
       success: true,
       token: authRes.session.access_token,
