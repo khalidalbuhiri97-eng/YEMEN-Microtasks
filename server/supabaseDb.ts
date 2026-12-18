@@ -6225,7 +6225,6 @@ export const supabaseDb = {
         approved_at: now,
         approved_by: params.actorId,
         rejected_at: null,
-        rejected_by: null,
         rejection_reason: null,
         updated_at: now,
       })
@@ -6328,7 +6327,6 @@ export const supabaseDb = {
         status: 'rejected',
         rejection_reason: cleanReason,
         rejected_at: now,
-        rejected_by: params.actorId,
         refunded_units: totalRefund,
         settlement_transaction_id: String(refundTxId),
         settled_at: now,
