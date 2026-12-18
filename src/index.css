@@ -62,6 +62,7 @@ body,
   overflow-x: hidden;
   touch-action: pan-y;
   overscroll-behavior-x: none;
+  overscroll-behavior-y: none;
 }
 
 body {
