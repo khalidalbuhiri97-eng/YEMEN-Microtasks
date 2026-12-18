@@ -17,6 +17,7 @@ import { api } from '../../api/client.ts';
 import { useAuth } from '../../context/AuthContext.tsx';
 import type { AppNotification } from '../../types/index.ts';
 import { getCacheItem, saveCacheItem } from '../../services/offlineCache.ts';
+import { supabase } from '../../api/supabase.ts';
 
 const SOUND_MUTE_KEY = 'yt_notif_sound_muted';
 
@@ -325,6 +326,48 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
   useEffect(() => {
     fetchNotifications();
   }, [fetchNotifications]);
+
+  // Subscribe to authenticated, row-level filtered database changes.
+  // Notifications refresh the popup queue immediately; other business events
+  // notify existing screens to reload their authoritative Supabase data.
+  useEffect(() => {
+    if (!user?.id || !isOnline) return;
+
+    const userId = user.id;
+    const channel = supabase.channel(`app-realtime-${userId}`);
+    const syncScreens = () => {
+      window.dispatchEvent(new CustomEvent('kasb:sync_online'));
+    };
+    const refreshNotifications = () => {
+      fetchNotifications();
+      syncScreens();
+    };
+
+    channel
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, refreshNotifications)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, refreshNotifications)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'wallets', filter: `user_id=eq.${userId}` }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'task_submissions', filter: `user_id=eq.${userId}` }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'withdrawal_requests', filter: `user_id=eq.${userId}` }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'referral_rewards', filter: `referrer_user_id=eq.${userId}` }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'referral_rewards', filter: `referred_user_id=eq.${userId}` }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'referral_task_rewards', filter: `referrer_user_id=eq.${userId}` }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'referral_task_rewards', filter: `referred_user_id=eq.${userId}` }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'campaigns' }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets', filter: `user_id=eq.${userId}` }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'survey_attempts', filter: `user_id=eq.${userId}` }, syncScreens)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'task_publication_events' }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'financial_accounts' }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ledger_transactions' }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ledger_entries' }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'surveys' }, syncScreens)
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [user?.id, isOnline, fetchNotifications]);
 
   // Show queued notifications one at a time, keeping the full history in the bell.
   useEffect(() => {
