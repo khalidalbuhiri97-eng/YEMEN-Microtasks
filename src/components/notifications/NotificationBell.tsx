@@ -153,6 +153,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
 
   const knownIdsRef = useRef<Set<string>>(new Set());
   const hasHydratedRef = useRef(false);
+  const [toastNotification, setToastNotification] = useState<AppNotification | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const toggleSound = () => {
     const next = !isSoundMuted;
@@ -276,9 +278,13 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
       const list: AppNotification[] = Array.isArray(res?.notifications) ? res.notifications : [];
 
       if (hasHydratedRef.current) {
-        const hasNewUnread = list.some((n) => !n.isRead && !knownIdsRef.current.has(n.id));
-        if (hasNewUnread && !isSoundMuted) {
-          playNotificationSound(notificationSound);
+        const newlyReceived = list.filter((n) => !n.isRead && !knownIdsRef.current.has(n.id));
+        if (newlyReceived.length > 0) {
+          if (!isSoundMuted) playNotificationSound(notificationSound);
+          const latest = newlyReceived[0];
+          setToastNotification(latest);
+          if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+          toastTimerRef.current = window.setTimeout(() => setToastNotification(null), 8000);
         }
       }
 
@@ -301,7 +307,11 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
     fetchNotifications();
   }, [fetchNotifications]);
 
-  // Visibility-aware polling (every 45s while visible & online & logged in)
+  useEffect(() => () => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+  }, []);
+
+  // Visibility-aware polling (every 20s while visible & online & logged in)
   useEffect(() => {
     if (!user) return;
     const poll = () => {
@@ -309,7 +319,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
         fetchNotifications();
       }
     };
-    const interval = window.setInterval(poll, 45000);
+    const interval = window.setInterval(poll, 20000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible' && navigator.onLine) {
         fetchNotifications();
@@ -331,6 +341,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   const handleMarkSingleRead = async (notif: AppNotification) => {
+    setToastNotification((current) => current?.id === notif.id ? null : current);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     if (!notif.isRead && isOnline) {
       setNotifications((prev) =>
         prev.map((item) => (item.id === notif.id ? { ...item, isRead: true } : item))
@@ -360,6 +372,25 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
   };
 
   return (
+    <>
+    {toastNotification && (
+      <div className="fixed z-[90] bottom-24 left-3 right-3 sm:left-5 sm:right-auto sm:bottom-5 sm:w-[360px] animate-in slide-in-from-bottom-3 fade-in duration-200" role="status" aria-live="polite">
+        <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+          <div className="flex items-start gap-3 p-3.5">
+            <div className="mt-0.5 w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center shrink-0">
+              {getNotificationIcon(toastNotification.type)}
+            </div>
+            <button type="button" onClick={() => handleMarkSingleRead(toastNotification)} className="flex-1 min-w-0 text-right">
+              <div className="text-xs font-extrabold text-slate-900 dark:text-white">{toastNotification.title}</div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed line-clamp-3">{toastNotification.message}</p>
+              <span className="inline-block mt-2 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">عرض الإشعار</span>
+            </button>
+            <button type="button" onClick={() => setToastNotification(null)} aria-label="إغلاق التنبيه" className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"><X className="w-4 h-4" /></button>
+          </div>
+          <div className="h-1 bg-emerald-500/15"><div className="h-full bg-emerald-500 animate-[shrink_8s_linear_forwards]" /></div>
+        </div>
+      </div>
+    )}
     <div className="relative shrink-0">
       <button
         type="button"
@@ -531,5 +562,6 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
         </>
       )}
     </div>
+    </>
   );
 };
