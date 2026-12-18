@@ -379,10 +379,10 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
     setToastQueue((previous) => previous.slice(1));
   }, [toastNotification, toastQueue]);
 
-  // Each popup stays visible for 8 seconds unless the user closes or opens it.
+  // Each popup stays visible for 4 seconds unless the user closes or opens it.
   useEffect(() => {
     if (!toastNotification) return;
-    const timer = window.setTimeout(() => setToastNotification(null), 8000);
+    const timer = window.setTimeout(() => setToastNotification(null), 4000);
     return () => window.clearTimeout(timer);
   }, [toastNotification?.id]);
 
@@ -463,7 +463,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
             </button>
             <button type="button" onClick={() => setToastNotification(null)} aria-label="إغلاق التنبيه" className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"><X className="w-4 h-4" /></button>
           </div>
-          <div className="h-1 bg-emerald-500/15"><div className="h-full bg-emerald-500 animate-[shrink_8s_linear_forwards]" /></div>
+          <div className="h-1 bg-emerald-500/15"><div className="h-full bg-emerald-500 animate-[shrink_4s_linear_forwards]" /></div>
         </div>
       </div>
     )}
