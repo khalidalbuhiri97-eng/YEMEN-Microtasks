@@ -98,8 +98,8 @@ function MainApp() {
       const distance = event.touches[0].clientY - pullStart.startY;
       if (distance <= 0) return;
       pullStart.maxDistance = Math.max(pullStart.maxDistance, distance);
-      // Stop the browser's native full-page pull-to-refresh gesture.
-      if (distance > 8 && event.cancelable) event.preventDefault();
+      // Track the pull without cancelling the browser's native vertical scrolling.
+      // overscroll-behavior-y on the page prevents the browser refresh gesture.
     };
 
     const finishPull = () => {
