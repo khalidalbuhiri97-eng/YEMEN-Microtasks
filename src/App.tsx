@@ -56,6 +56,78 @@ function MainApp() {
   const [newTaskNotice, setNewTaskNotice] = useState<{ id: string; title: string } | null>(null);
   const seenTaskNoticeIds = useRef<Set<string>>(new Set());
 
+  // Mobile pull-to-refresh: refresh the mounted page's data without reloading
+  // the document, resetting navigation, or showing the launch splash screen.
+  useEffect(() => {
+    type PullStart = { startY: number; maxDistance: number; eligible: boolean };
+    let pullStart: PullStart | null = null;
+    let lastRefreshAt = 0;
+
+    const findTopScrollableArea = (target: EventTarget | null): boolean => {
+      let node = target instanceof Element ? target : null;
+      while (node && node !== document.body && node !== document.documentElement) {
+        const style = window.getComputedStyle(node);
+        if (/(auto|scroll|overlay)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) {
+          return node.scrollTop <= 1;
+        }
+        node = node.parentElement;
+      }
+      const pageScroller = document.scrollingElement;
+      return (pageScroller?.scrollTop ?? window.scrollY) <= 1;
+    };
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) {
+        pullStart = null;
+        return;
+      }
+      const target = event.target;
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"], video, iframe')) {
+        pullStart = null;
+        return;
+      }
+      pullStart = {
+        startY: event.touches[0].clientY,
+        maxDistance: 0,
+        eligible: findTopScrollableArea(target),
+      };
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      if (!pullStart?.eligible || event.touches.length !== 1) return;
+      const distance = event.touches[0].clientY - pullStart.startY;
+      if (distance <= 0) return;
+      pullStart.maxDistance = Math.max(pullStart.maxDistance, distance);
+      // Stop the browser's native full-page pull-to-refresh gesture.
+      if (distance > 8 && event.cancelable) event.preventDefault();
+    };
+
+    const finishPull = () => {
+      if (!pullStart) return;
+      const shouldRefresh = pullStart.eligible && pullStart.maxDistance >= 75;
+      pullStart = null;
+      const now = Date.now();
+      if (!shouldRefresh || now - lastRefreshAt < 1500 || navigator.onLine === false) return;
+      lastRefreshAt = now;
+      // Only mounted views listening for this event reload their own Supabase data.
+      window.dispatchEvent(new CustomEvent('kasb:sync_online'));
+    };
+
+    const cancelPull = () => { pullStart = null; };
+
+    document.addEventListener('touchstart', onTouchStart, { passive: true });
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', finishPull, { passive: true });
+    document.addEventListener('touchcancel', cancelPull, { passive: true });
+
+    return () => {
+      document.removeEventListener('touchstart', onTouchStart);
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', finishPull);
+      document.removeEventListener('touchcancel', cancelPull);
+    };
+  }, []);
+
   // Realtime delivery with a lightweight polling fallback for mobile/network interruptions.
   useEffect(() => {
     if (currentTab !== 'home') return;
