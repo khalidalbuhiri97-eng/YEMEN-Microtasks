@@ -34,11 +34,11 @@ export const SplashScreen: React.FC = () => {
 
     const fadeTimer = window.setTimeout(() => {
       setIsFadingOut(true);
-    }, 2050);
+    }, 650);
 
     const removeTimer = window.setTimeout(() => {
       setShouldRender(false);
-    }, 2550);
+    }, 1000);
 
     return () => {
       window.clearTimeout(fadeTimer);
