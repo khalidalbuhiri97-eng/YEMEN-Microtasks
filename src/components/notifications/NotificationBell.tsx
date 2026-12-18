@@ -356,7 +356,10 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
       .on('postgres_changes', { event: '*', schema: 'public', table: 'campaigns' }, syncScreens)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, syncScreens)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets', filter: `user_id=eq.${userId}` }, syncScreens)
+      // RLS restricts support messages to the ticket owner or authorized admin.
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'support_messages' }, syncScreens)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'survey_attempts', filter: `user_id=eq.${userId}` }, syncScreens)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, syncScreens)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'task_publication_events' }, syncScreens)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'financial_accounts' }, syncScreens)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ledger_transactions' }, syncScreens)
