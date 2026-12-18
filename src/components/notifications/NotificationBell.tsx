@@ -152,9 +152,10 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
   }, [user?.id, isOnline]);
 
   const knownIdsRef = useRef<Set<string>>(new Set());
+  const queuedIdsRef = useRef<Set<string>>(new Set());
   const hasHydratedRef = useRef(false);
   const [toastNotification, setToastNotification] = useState<AppNotification | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
+  const [toastQueue, setToastQueue] = useState<AppNotification[]>([]);
 
   const toggleSound = () => {
     const next = !isSoundMuted;
@@ -261,7 +262,10 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
     if (!user) {
       setNotifications([]);
       knownIdsRef.current.clear();
+      queuedIdsRef.current.clear();
       hasHydratedRef.current = false;
+      setToastNotification(null);
+      setToastQueue([]);
       return;
     }
     if (!isOnline) {
@@ -277,14 +281,21 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
       const res = await api.getNotifications();
       const list: AppNotification[] = Array.isArray(res?.notifications) ? res.notifications : [];
 
-      if (hasHydratedRef.current) {
-        const newlyReceived = list.filter((n) => !n.isRead && !knownIdsRef.current.has(n.id));
-        if (newlyReceived.length > 0) {
-          if (!isSoundMuted) playNotificationSound(notificationSound);
-          const latest = newlyReceived[0];
-          setToastNotification(latest);
-          if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-          toastTimerRef.current = window.setTimeout(() => setToastNotification(null), 8000);
+      // On first load, enqueue every unread notification. On later polls, enqueue
+      // only notifications that were not present in the previous server snapshot.
+      const candidates = hasHydratedRef.current
+        ? list.filter((n) => !n.isRead && !knownIdsRef.current.has(n.id))
+        : list.filter((n) => !n.isRead);
+
+      const orderedCandidates = candidates
+        .filter((n) => !queuedIdsRef.current.has(n.id))
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+      if (orderedCandidates.length > 0) {
+        orderedCandidates.forEach((n) => queuedIdsRef.current.add(n.id));
+        setToastQueue((previous) => [...previous, ...orderedCandidates]);
+        if (hasHydratedRef.current && !isSoundMuted) {
+          playNotificationSound(notificationSound);
         }
       }
 
@@ -307,9 +318,19 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
     fetchNotifications();
   }, [fetchNotifications]);
 
-  useEffect(() => () => {
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-  }, []);
+  // Show queued notifications one at a time, keeping the full history in the bell.
+  useEffect(() => {
+    if (toastNotification || toastQueue.length === 0) return;
+    setToastNotification(toastQueue[0]);
+    setToastQueue((previous) => previous.slice(1));
+  }, [toastNotification, toastQueue]);
+
+  // Each popup stays visible for 8 seconds unless the user closes or opens it.
+  useEffect(() => {
+    if (!toastNotification) return;
+    const timer = window.setTimeout(() => setToastNotification(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [toastNotification?.id]);
 
   // Visibility-aware polling (every 20s while visible & online & logged in)
   useEffect(() => {
@@ -342,7 +363,6 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
 
   const handleMarkSingleRead = async (notif: AppNotification) => {
     setToastNotification((current) => current?.id === notif.id ? null : current);
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     if (!notif.isRead && isOnline) {
       setNotifications((prev) =>
         prev.map((item) => (item.id === notif.id ? { ...item, isRead: true } : item))
@@ -363,6 +383,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
     setIsMarkingAll(true);
     try {
       setNotifications((prev) => prev.map((item) => ({ ...item, isRead: true })));
+      setToastNotification(null);
+      setToastQueue([]);
       await api.readAllNotifications();
     } catch {
       // ignore non-critical
