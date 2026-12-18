@@ -537,6 +537,30 @@ export const AdminDashboard: React.FC = () => {
     });
   };
 
+  const handleApproveCampaignAdmin = (camp: CampaignItem) => {
+    if (!user || user.role !== 'admin') {
+      showToast('ليس لديك صلاحية اعتماد الحملة الإعلانية.', 'error');
+      return;
+    }
+    openConfirmModal({
+      title: 'اعتماد مهمة المعلن',
+      message: `هل تريد اعتماد حملة "${camp.title}"؟ ستنتقل إلى حالة بانتظار بدء التشغيل، ولن يتم تغيير أي رصيد أو تنفيذ تسوية مالية.`,
+      confirmLabel: 'تأكيد الاعتماد',
+      cancelLabel: 'إلغاء',
+      variant: 'primary',
+      onConfirm: async () => {
+        try {
+          const result = await api.approveAdminCampaign(camp.id);
+          if (!result?.success) throw new Error('لم يؤكد النظام اعتماد الحملة.');
+          showToast('تم اعتماد الحملة بنجاح. يمكن للمعلن الآن بدء تشغيلها.', 'success');
+          await loadAllAdminData();
+        } catch (err: any) {
+          showToast(err.message || 'فشل اعتماد الحملة الإعلانية.', 'error');
+        }
+      },
+    });
+  };
+
   const handleStartCampaignAdmin = (camp: CampaignItem) => {
     openConfirmModal({
       title: 'تشغيل الحملة الإعلانية وإثبات الإيراد',
@@ -672,7 +696,7 @@ export const AdminDashboard: React.FC = () => {
             { id: 'withdrawals', label: 'طلبات السحب', count: pendingWithdrawalsCount, icon: BanknoteArrowUp },
             { id: 'tasks', label: 'إدارة المهام', count: tasks.length, icon: ListTodo },
             { id: 'surveys_assets', label: 'الاستبيانات والصور والتصنيفات', count: null, icon: LayoutGrid },
-            { id: 'campaigns', label: 'حملات المعلنين', count: campaigns.filter((c) => c.status === 'pending_start' || c.status === 'active').length, icon: Rocket },
+            { id: 'campaigns', label: 'حملات المعلنين', count: campaigns.filter((c) => c.status === 'pending_approval' || c.status === 'pending_start' || c.status === 'active').length, icon: Rocket },
             { id: 'users', label: 'المستخدمين والمعلنين', count: usersList.filter((u) => u.status === 'pending').length || usersList.length, icon: Users },
             { id: 'db_errors', label: 'أخطاء قاعدة البيانات', count: null, icon: AlertTriangle },
             { id: 'settings', label: 'إعدادات المنصة', count: null, icon: Settings },
@@ -1094,6 +1118,16 @@ export const AdminDashboard: React.FC = () => {
                         <FileText className="w-3.5 h-3.5" />
                         <span>فاتورة</span>
                       </button>
+                      {camp.status === 'pending_approval' && (
+                        <button
+                          type="button"
+                          onClick={() => handleApproveCampaignAdmin(camp)}
+                          className="min-h-[44px] px-3 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1"
+                        >
+                          <CheckCircle className="w-3.5 h-3.5" />
+                          <span>اعتماد</span>
+                        </button>
+                      )}
                       {camp.status === 'pending_start' && (
                         <button
                           type="button"
@@ -1203,6 +1237,16 @@ export const AdminDashboard: React.FC = () => {
                                 <FileText className="w-3 h-3" />
                                 <span>فاتورة</span>
                               </button>
+                              {camp.status === 'pending_approval' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleApproveCampaignAdmin(camp)}
+                                  className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1"
+                                >
+                                  <CheckCircle className="w-3 h-3" />
+                                  <span>اعتماد</span>
+                                </button>
+                              )}
                               {camp.status === 'pending_start' && (
                                 <button
                                   type="button"
