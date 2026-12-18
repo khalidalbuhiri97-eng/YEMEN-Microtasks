@@ -157,6 +157,14 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
   const [toastNotification, setToastNotification] = useState<AppNotification | null>(null);
   const [toastQueue, setToastQueue] = useState<AppNotification[]>([]);
 
+  useEffect(() => {
+    knownIdsRef.current.clear();
+    queuedIdsRef.current.clear();
+    hasHydratedRef.current = false;
+    setToastNotification(null);
+    setToastQueue([]);
+  }, [user?.id]);
+
   const toggleSound = () => {
     const next = !isSoundMuted;
     setIsSoundMuted(next);
