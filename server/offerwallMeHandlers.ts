@@ -3,7 +3,8 @@ import crypto from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 type AuthRequest = Request & { user?: { id: string } };
-const PUBLIC_KEY_ENV = 'OFFERWALL_ME_PUBLIC_KEY';
+const PUBLIC_KEY_ENV = 'OFFERWALL_ME_API';
+const LEGACY_PUBLIC_KEY_ENV = 'OFFERWALL_ME_PUBLIC_KEY';
 const SECRET_ENV = 'OFFERWALL_ME_SECRET';
 const WALL_BASE_URL = 'https://offerwall.me/offerwall';
 
@@ -34,7 +35,7 @@ export function createOfferwallMeHandlers(deps: {
   const getOfferWallUrl = async (req: AuthRequest, res: Response) => {
     try {
       const userId = req.user?.id;
-      const publicKey = (process.env[PUBLIC_KEY_ENV] || '').trim();
+      const publicKey = (process.env[PUBLIC_KEY_ENV] || process.env[LEGACY_PUBLIC_KEY_ENV] || '').trim();
       const secret = (process.env[SECRET_ENV] || '').trim();
       if (!userId) return res.status(401).json({ error: 'جلسة الدخول مطلوبة.' });
       if (!publicKey || !secret) return res.status(503).json({ error: 'إعداد Offerwall.me غير مكتمل على الخادم.' });
