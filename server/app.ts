@@ -6,6 +6,7 @@ import { supabaseDb, generateWalletAddress, generateReferralCode } from './supab
 import { geoService } from './geoService.js';
 import { createClixWallHandlers } from './clixwallHandlers.js';
 import { createOfferwallGgHandlers } from './offerwallGgHandlers.js';
+import { createOfferwallMeHandlers } from './offerwallMeHandlers.js';
 import { createTaskaOfferwallHandlers } from './taskaOfferwallHandler.js';
 import {
   getPushPublicStatus,
@@ -4285,6 +4286,29 @@ const offerwallGgHandlers = createOfferwallGgHandlers({
   },
 });
 
+const offerwallMeHandlers = createOfferwallMeHandlers({
+  getAdminClient: getSupabaseAdminClient,
+  onRewardCredited: async (info) => {
+    await supabaseDb.createNotification({
+      userId: info.userId,
+      title: 'تمت إضافة مكافأة Offerwall.me إلى محفظتك!',
+      message: 'تم قيد مبلغ ' + formatYer(info.amountYer) + ' ر.ي عن إتمام عرض "' + info.offerName + '".',
+      type: 'OFFERWALL_ME_REWARD',
+      link: '/wallet',
+    });
+  },
+  onPostbackError: async (info) => {
+    await logSupabaseError({
+      err: new Error(info.reason),
+      operation: 'OFFERWALL_ME_POSTBACK',
+      sourceTable: 'offerwall_me_postbacks',
+      sourceFunction: 'process_offerwall_me_postback',
+      apiRoute: '/api/postbacks/offerwall-me',
+      details: { transaction_id: info.transactionId || null, user_id: info.userId || null },
+    });
+  },
+});
+
 const taskaOfferwallHandlers = createTaskaOfferwallHandlers({
   getAdminClient: getSupabaseAdminClient,
   onPostbackError: async (info) => {
@@ -4993,6 +5017,9 @@ app.get('/api/admin/mining-ads/reports', adminMiddleware, async (req: Authentica
 
 app.get('/api/clixwall/offerwall-url', authMiddleware, clixwallHandlers.getOfferWallUrl);
 app.get('/api/clixwall/rewards', authMiddleware, clixwallHandlers.getRewards);
+app.get('/api/offerwall-me/url', authMiddleware, offerwallMeHandlers.getOfferWallUrl);
+app.get('/api/offerwall-me/rewards', authMiddleware, offerwallMeHandlers.getRewards);
+app.all('/api/postbacks/offerwall-me', offerwallMeHandlers.handlePostback);
 app.get('/api/offerwall-gg/url', authMiddleware, offerwallGgHandlers.getOfferWallUrl);
 app.get('/api/offerwall-gg/rewards', authMiddleware, offerwallGgHandlers.getRewards);
 app.all('/api/postbacks/offerwall-gg', offerwallGgHandlers.handlePostback);
