@@ -11,6 +11,7 @@ import { useAuth } from '../../context/AuthContext.tsx';
 import { ClixWallIcon } from '../common/ClixWallIcon.tsx';
 import { ClixWallHomeCard } from '../home/ClixWallHomeCard.tsx';
 import { OpenOfferWallsPreview } from '../home/OpenOfferWallsPreview.tsx';
+import { OfferwallMeHomeCard } from '../home/OfferwallMeHomeCard.tsx';
 import { PlatformSmallAd } from '../ads/PlatformAdPlacements.tsx';
 import { getCacheItem, saveCacheItem } from '../../services/offlineCache.ts';
 
@@ -98,6 +99,11 @@ export const Hero: React.FC<HeroProps> = ({
                   onOpenOfferWall={(provider) => (onGoToOfferWall ? onGoToOfferWall(provider) : onStartEarning())}
                   className="w-full min-h-[300px]"
                 />
+              </div>
+            )}
+            {user && user.role !== 'advertiser' && (
+              <div className="mt-4">
+                <OfferwallMeHomeCard compact />
               </div>
             )}
           </div>
