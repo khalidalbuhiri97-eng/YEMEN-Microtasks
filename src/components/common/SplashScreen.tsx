@@ -1,22 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { checkIsStandalone } from '../pwa/PWAInstallButton.tsx';
-
-const SPLASH_SESSION_KEY = 'yt_splash_shown_v1';
+const SPLASH_SESSION_KEY = 'yt_splash_seen_v2';
 
 /**
  * Non-blocking animated Splash Screen overlay.
  * - Renders strictly as a fixed overlay (z-[9999]) so the main app, data fetches,
  *   and ad scripts (Adsterra, HilltopAds, ClixWall) initialize underneath with zero delay.
- * - Runs on every launch inside the installed Android app (standalone / TWA),
- *   and once per browser session for web visitors.
+ * - Shows only once on this device, so repeat app launches open immediately.
  */
 export const SplashScreen: React.FC = () => {
   const [shouldRender, setShouldRender] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    const standalone = checkIsStandalone();
-    if (standalone) return true;
     try {
-      return !window.sessionStorage.getItem(SPLASH_SESSION_KEY);
+      return !window.localStorage.getItem(SPLASH_SESSION_KEY);
     } catch {
       return false;
     }
@@ -27,7 +22,7 @@ export const SplashScreen: React.FC = () => {
   useEffect(() => {
     if (!shouldRender) return;
     try {
-      window.sessionStorage.setItem(SPLASH_SESSION_KEY, '1');
+      window.localStorage.setItem(SPLASH_SESSION_KEY, '1');
     } catch {
       // ignore sessionStorage restrictions
     }
@@ -35,11 +30,11 @@ export const SplashScreen: React.FC = () => {
     // Keep the launch brand moment brief; the app initializes underneath.
     const fadeTimer = window.setTimeout(() => {
       setIsFadingOut(true);
-    }, 180);
+    }, 120);
 
     const removeTimer = window.setTimeout(() => {
       setShouldRender(false);
-    }, 420);
+    }, 260);
 
     return () => {
       window.clearTimeout(fadeTimer);
