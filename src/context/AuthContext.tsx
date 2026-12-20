@@ -95,10 +95,8 @@ function persistNonFinancialProfileUi(u: UserProfile): void {
 }
 
 async function readCachedNonFinancialProfile(): Promise<UserProfile | null> {
-  const idbRec = await getCacheItem<OfflineProfileUiSummary>('profile_ui');
-  if (idbRec?.value?.id) {
-    return idbRec.value as unknown as UserProfile;
-  }
+  // Read the synchronous browser cache first. IndexedDB can be slow to open on
+  // mobile cold starts, so it must never delay an already cached user shell.
   try {
     const raw = localStorage.getItem('kasb_profile_ui');
     if (raw) {
@@ -106,7 +104,16 @@ async function readCachedNonFinancialProfile(): Promise<UserProfile | null> {
       if (parsed?.id) return parsed as UserProfile;
     }
   } catch {
-    // ignore parse error
+    // Ignore unavailable or invalid localStorage cache.
+  }
+
+  try {
+    const idbRec = await getCacheItem<OfflineProfileUiSummary>('profile_ui');
+    if (idbRec?.value?.id) {
+      return idbRec.value as unknown as UserProfile;
+    }
+  } catch {
+    // IndexedDB is an optional UI cache; never block authentication on it.
   }
   return null;
 }
