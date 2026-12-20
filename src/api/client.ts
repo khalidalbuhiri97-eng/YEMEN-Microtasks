@@ -941,6 +941,24 @@ export const api = {
       method: 'DELETE',
     }),
 
+  // Independent Offerwall.me wall and YER rewards
+  getOfferwallMeUrl: () => request<{ offerWallUrl: string; userId: string; expiresAt: number }>('/offerwall-me/url'),
+  getOfferwallMeRewards: () =>
+    request<{
+      rewards: Array<{
+        id: string;
+        transaction_id: string;
+        status: 'credited' | 'reversed';
+        offer_name?: string | null;
+        offer_type?: string | null;
+        reward_amount: number;
+        reward_name: string;
+        ledger_transaction_id?: string | null;
+        created_at: string;
+      }>;
+      summary: { totalYerCredited: number; offersCount: number; reversedCount: number };
+    }>('/offerwall-me/rewards'),
+
   // Independent Offerwall.GG wall and YER rewards
   getOfferwallGgUrl: () => request<{ offerWallUrl: string; userId: string }>('/offerwall-gg/url'),
   getOfferwallGgRewards: () =>
