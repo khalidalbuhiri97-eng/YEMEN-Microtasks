@@ -32,13 +32,14 @@ export const SplashScreen: React.FC = () => {
       // ignore sessionStorage restrictions
     }
 
+    // Keep the launch brand moment brief; the app initializes underneath.
     const fadeTimer = window.setTimeout(() => {
       setIsFadingOut(true);
-    }, 650);
+    }, 180);
 
     const removeTimer = window.setTimeout(() => {
       setShouldRender(false);
-    }, 1000);
+    }, 420);
 
     return () => {
       window.clearTimeout(fadeTimer);
