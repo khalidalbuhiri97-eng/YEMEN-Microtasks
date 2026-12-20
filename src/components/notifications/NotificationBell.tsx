@@ -290,11 +290,11 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onNavigate }
       const res = await api.getNotifications();
       const list: AppNotification[] = Array.isArray(res?.notifications) ? res.notifications : [];
 
-      // On first load, enqueue every unread notification. On later polls, enqueue
-      // only notifications that were not present in the previous server snapshot.
+      // Hydrate existing history silently; only notifications arriving after the
+      // initial snapshot should appear as live popups while the user is browsing.
       const candidates = hasHydratedRef.current
         ? list.filter((n) => !n.isRead && !knownIdsRef.current.has(n.id))
-        : list.filter((n) => !n.isRead);
+        : [];
 
       const orderedCandidates = candidates
         .filter((n) => !queuedIdsRef.current.has(n.id))
